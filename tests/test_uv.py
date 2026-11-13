@@ -165,6 +165,14 @@ class UvValidation(unittest.TestCase):
         self.box.data.update()
         self.assertEqual(validate.uv_island_issues(self.box, size=512, padding=8), [])
 
+    def test_a_triangulated_mesh_does_not_overlap_itself(self):
+        """Neighbouring triangles share an edge. Treating that as an overlap would condemn every export mesh,
+        which is triangulated by export_copy."""
+        asset = geo.export_copy([geo.box("part", (0.3, 0.2, 0.012))], "asset")
+        self.assertTrue(all(len(p.vertices) == 3 for p in asset.data.polygons))
+        uv.unwrap(asset, padding=8, size=512)
+        self.assertEqual(validate.uv_island_issues(asset, size=512, padding=8), [])
+
     def test_islands_touching_at_one_point_stay_separate(self):
         """Two quads that share a single UV corner are two islands: counting by UV position would merge them,
         and a cap on islands would then pass for a layout that breaks it."""
@@ -240,6 +248,8 @@ class UvValidation(unittest.TestCase):
     def test_triangle_overlap_test(self):
         a = ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0))
         self.assertTrue(validate._overlapping(a, ((0.1, 0.1), (0.9, 0.1), (0.1, 0.9))))  # b inside a
-        self.assertTrue(validate._overlapping(a, ((0.5, 0.5), (1.5, 0.5), (0.5, 1.5))))  # crossing
+        self.assertTrue(validate._overlapping(a, ((0.3, 0.3), (1.3, 0.3), (0.3, 1.3))))  # crossing the hypotenuse
         self.assertFalse(validate._overlapping(a, ((2.0, 2.0), (3.0, 2.0), (2.0, 3.0))))  # far apart
         self.assertFalse(validate._overlapping(a, ((1.0, 1.0), (2.0, 0.0), (2.0, 2.0))))  # touching at a point
+        self.assertFalse(validate._overlapping(a, ((0.5, 0.5), (1.5, 0.5), (0.5, 1.5))))  # meeting on the edge
+        self.assertFalse(validate._overlapping(a, ((1.0, 0.0), (0.0, 1.0), (1.0, 1.0))))  # sharing a whole edge

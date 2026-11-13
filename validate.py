@@ -169,8 +169,10 @@ def _overlapping(a, b):
             side = _cross(p, q, triangle[(i + 2) % 3])
             if side == 0:
                 continue  # the third corner sits on this edge, so it separates nothing
-            inside = side > 0
-            if all((_cross(p, q, point) > 0) != inside and abs(_cross(p, q, point)) > 1e-12 for point in other):
+            sign = 1.0 if side > 0 else -1.0
+            # Separated when no corner of the other triangle reaches into this one's side. A corner exactly on
+            # the edge does not: faces that share an edge, which is most of a triangulated mesh, only touch.
+            if all(_cross(p, q, point) * sign <= 1e-12 for point in other):
                 return False
     return True
 
@@ -349,26 +351,33 @@ def normal_map_issues(path, reference=None, size=None):
     """A tangent-space normal map: vectors of unit length pointing out of the surface (+Z), stored as linear data.
 
     Orientation cannot be judged from an arbitrary map: both the OpenGL and the DirectX convention produce
-    plausible images whose mean is near (0.5, 0.5, 1). `reference` is a fixture whose shape is known, baked by
-    this toolkit, and the map is compared against it; without one, the convention is not claimed either way.
+    plausible images whose mean is near (0.5, 0.5, 1), and where a given asset's islands sit in the square says
+    nothing about which way its green channel runs. `reference` is therefore for comparing **two bakes of the
+    same shape**: the committed dome fixture against a fresh bake of that dome, which is what proves the
+    toolkit's bake still produces OpenGL maps. Passing an unrelated asset's map against the dome compares two
+    different shapes and means nothing, so an asset's own maps are checked without a reference.
     """
     issues = texture_issues(path, size=size, color_space="Non-Color")
     if any("does not exist" in issue for issue in issues):
         return issues
     image, pixels = _read_image(path, "Non-Color")
     try:
-        vectors = [(pixels[i] * 2 - 1, pixels[i + 1] * 2 - 1, pixels[i + 2] * 2 - 1)
-                   for i in range(0, len(pixels), 4)]
-        inside = [v for v in vectors if abs(v[0]) + abs(v[1]) + abs(v[2] - 1) > 1e-6 or v[2] > 0]
+        # Pixels the bake never wrote stay black, which is not a direction; only written ones are judged.
+        inside = [(pixels[i] * 2 - 1, pixels[i + 1] * 2 - 1, pixels[i + 2] * 2 - 1)
+                  for i in range(0, len(pixels), 4)
+                  if pixels[i] + pixels[i + 1] + pixels[i + 2] > 0.01]
         if not inside:
             return issues + [f"{Path(path).name} is empty"]
         lengths = [math.sqrt(x * x + y * y + z * z) for x, y, z in inside]
         off = sum(not 0.9 <= length <= 1.1 for length in lengths)
         if off > len(lengths) * 0.02:
             issues.append(f"{off} of {len(lengths)} normals are not unit length, so this is not a normal map")
+        # A few normals tip past the horizon at a steep silhouette, so only a wholesale failure is reported: an
+        # object-space map, or one baked in the wrong space, has most of its normals facing the wrong way.
         facing = sum(1 for _, _, z in inside if z < 0)
-        if facing > len(inside) * 0.02:
-            issues.append(f"{facing} normals point into the surface")
+        if facing > len(inside) * 0.1:
+            issues.append(f"{facing} of {len(inside)} normals point into the surface, so this is not a "
+                          f"tangent-space normal map")
         if reference is not None:
             issues += _orientation_issues(path, reference)
         return issues
@@ -389,8 +398,10 @@ def _green_gradient(path):
         for y in range(height):
             for x in range(width):
                 i = (y * width + x) * 4
-                if abs(pixels[i] - 0.5) < 0.02 and abs(pixels[i + 1] - 0.5) < 0.02:
-                    continue  # flat background, no surface to read
+                flat = abs(pixels[i] - 0.5) < 0.02 and abs(pixels[i + 1] - 0.5) < 0.02
+                unwritten = pixels[i] + pixels[i + 1] + pixels[i + 2] < 0.01
+                if flat or unwritten:
+                    continue  # no tilt to read here
                 total += (pixels[i + 1] - 0.5) * (1 if y > height / 2 else -1)
         return total
     finally:
@@ -409,6 +420,102 @@ def _orientation_issues(path, reference):
         return [f"{Path(path).name} has its green channel inverted against {Path(reference).name}: "
                 f"a DirectX normal map where an OpenGL one is wanted, or the reverse"]
     return []
+
+
+def manifest_issues(path):
+    """A manifest that matches what is on disk: the schema is known, every file it lists exists, and every
+    texture's hash still matches. An index is checked against the per-asset files it names."""
+    from . import manifest
+
+    path = Path(path)
+    if not path.exists():
+        return [f"{path.name} does not exist"]
+    try:
+        data = manifest.read(path)
+    except ValueError as error:
+        return [f"{path.name} is not valid JSON: {error}"]
+    if data.get("schema") != manifest.SCHEMA:
+        return [f"{path.name} is schema {data.get('schema')}, this toolkit writes {manifest.SCHEMA}"]
+
+    issues = []
+    if "assets" in data:  # a folder index
+        for asset_id, entry in data["assets"].items():
+            for key in ("mesh", "manifest"):
+                if not entry.get(key):
+                    issues.append(f"{asset_id} has no {key} in the index")
+                elif not (path.parent / entry[key]).exists():
+                    issues.append(f"{asset_id}: {entry[key]} is in the index but not on disk")
+            record = path.parent / entry.get("manifest", "")
+            if record.exists():
+                asset = manifest.read(record)
+                if asset.get("asset_id") != asset_id:
+                    issues.append(f"{record.name} is for {asset.get('asset_id')}, indexed as {asset_id}")
+                if entry.get("triangles") != asset.get("mesh", {}).get("triangles"):
+                    issues.append(f"{asset_id}: the index says {entry.get('triangles')} triangles, "
+                                  f"{record.name} says {asset.get('mesh', {}).get('triangles')}")
+        return issues
+
+    for key in ("asset_id", "mesh", "materials", "provenance"):
+        if key not in data:
+            issues.append(f"{path.name} has no {key}")
+    mesh_file = data.get("mesh", {}).get("file")
+    if mesh_file and not (path.parent / mesh_file).exists():
+        issues.append(f"{mesh_file} is in the manifest but not on disk")
+    listed = set()
+    for texture in data.get("textures", []):
+        listed.add(texture.get("file"))
+        file = path.parent / texture["file"]
+        if not file.exists():
+            issues.append(f"{texture['file']} is in the manifest but not on disk")
+        elif texture.get("sha256") and manifest.digest(file) != texture["sha256"]:
+            issues.append(f"{texture['file']} has changed since the manifest was written")
+    for material in data.get("materials", []):
+        for kind, file in material.get("maps", {}).items():
+            if file not in listed:
+                issues.append(f"{material.get('name')} uses {file} for {kind}, which the textures list omits")
+    return issues
+
+
+def urp_issues(data):
+    """What Unity URP Lit would make of this asset's maps, judged in Blender against URP's documented rules.
+
+    This reads the manifest, not Unity: it cannot prove how the editor behaves, only that the maps are the kind
+    URP can take and that each is declared the way it has to be imported. A map URP Lit has no slot for is
+    reported as unconsumed, which is not a fault in the asset but a gap the game would have to close.
+    """
+    from . import manifest
+
+    issues = []
+    for texture in data.get("textures", []):
+        kind = texture.get("map")
+        wanted = manifest.UNITY_IMPORT.get(kind)
+        if wanted is None:
+            issues.append(f"{texture.get('file')}: {kind} is not a map this toolkit knows how to import")
+            continue
+        srgb = texture.get("color_space") == "sRGB"
+        if srgb != wanted["sRGBTexture"]:
+            issues.append(f"{texture.get('file')}: written as {texture.get('color_space')}, but URP needs "
+                          f"sRGBTexture {wanted['sRGBTexture']} for a {kind} map")
+        if texture.get("unity") != wanted:
+            issues.append(f"{texture.get('file')}: the manifest's Unity settings {texture.get('unity')} are not "
+                          f"the ones a {kind} map needs, {wanted}")
+    if any(t.get("map") == "roughness" for t in data.get("textures", [])) and \
+            not any(t.get("map") == "metallic_smoothness" for t in data.get("textures", [])):
+        issues.append("a roughness map alone has no URP slot: pack it with metallic into _MetallicGlossMap, "
+                      "where smoothness lives in the alpha")
+    return issues
+
+
+def urp_unconsumed(data):
+    """Maps this asset carries that URP Lit has no slot for, each with why it is still worth having.
+
+    Not a fault: a roughness or metallic map is what the packed `_MetallicGlossMap` is made from, and an
+    occlusion map waits for a material that has the slot. It is reported so the gap stays visible.
+    """
+    from . import manifest
+
+    return [f"{texture.get('file')} ({texture.get('map')}) has no URP Lit slot"
+            for texture in data.get("textures", []) if texture.get("map") not in manifest.URP_SLOTS]
 
 
 def triangle_count(obj):

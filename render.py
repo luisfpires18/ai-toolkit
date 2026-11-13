@@ -137,6 +137,44 @@ def render(path):
     return path
 
 
+def comparison_views(obj, out_dir, name, baked_material, views=("three_quarter",), detail=None,
+                     detail_view="three_quarter"):
+    """Render the same views twice, with the object's own materials and with one driven by its baked maps.
+
+    Writes <name>_<view>.png and <name>_<view>_baked.png from the same camera and rig, and returns
+    {"procedural": [...], "baked": [...], "difference": {"mean": x, "max": y}}. The difference is reported for
+    the record; whether a bake looks right is a judgement for a person, not a threshold (README.md).
+    """
+    procedural = reference_views([obj], out_dir, name, views, detail, detail_view)
+    original = [slot.material for slot in obj.material_slots]
+    try:
+        obj.data.materials.clear()
+        obj.data.materials.append(baked_material)
+        baked = reference_views([obj], out_dir, f"{name}_baked", views, detail, detail_view)
+    finally:
+        obj.data.materials.clear()
+        for material in original:
+            obj.data.materials.append(material)
+    return {"procedural": procedural, "baked": baked, "difference": difference(procedural, baked)}
+
+
+def difference(first, second):
+    """Mean and maximum channel difference between two lists of rendered images."""
+    worst, total, count = 0.0, 0.0, 0
+    for a_path, b_path in zip(first, second):
+        a, b = (bpy.data.images.load(str(p), check_existing=False) for p in (a_path, b_path))
+        try:
+            for x, y in zip(list(a.pixels), list(b.pixels)):
+                delta = abs(x - y)
+                worst = max(worst, delta)
+                total += delta
+                count += 1
+        finally:
+            bpy.data.images.remove(a)
+            bpy.data.images.remove(b)
+    return {"mean": round(total / count, 5) if count else 0.0, "max": round(worst, 5)}
+
+
 def reference_views(objects, out_dir, name, views=("front", "side", "three_quarter"), detail=None,
                     detail_view="three_quarter"):
     """Render each view of the objects to out_dir/<name>_<view>.png, plus <name>_detail.png framing the world box
