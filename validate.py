@@ -5,6 +5,7 @@ applied). Passing says nothing about how an asset looks: visual approval is a se
 """
 import hashlib
 import math
+from pathlib import Path
 
 import bmesh
 import bpy
@@ -306,6 +307,108 @@ def density_issues(obj, target, size=1024, tolerance=0.25, uniformity=0.35, resu
         issues.append(f"texel density varies by {measured['spread']:.0%} across the asset, "
                       f"from {measured['min']:.0f} to {measured['max']:.0f} per metre")
     return issues
+
+
+def _read_image(path, color_space=None):
+    """(image, pixels) for a file on disk. Data maps must be read as Non-Color or Blender converts the values."""
+    image = bpy.data.images.load(str(path), check_existing=False)
+    if color_space:
+        image.colorspace_settings.name = color_space
+    return image, list(image.pixels)
+
+
+def texture_issues(path, size=None, color_space="Non-Color", allow_flat=False):
+    """A texture file an engine can use: it exists, is square and a power of two, matches `size` when given,
+    carries values in 0..1, and is not a single flat colour unless that is expected."""
+    path = Path(path)
+    if not path.exists():
+        return [f"{path.name} does not exist"]
+    image, pixels = _read_image(path, color_space)
+    try:
+        width, height = image.size
+        issues = []
+        if width != height:
+            issues.append(f"{path.name} is {width} by {height}, not square")
+        if width & (width - 1) or width == 0:
+            issues.append(f"{path.name} is {width} px, not a power of two")
+        if size is not None and width != size:
+            issues.append(f"{path.name} is {width} px, expected {size}")
+        if not pixels:
+            return issues + [f"{path.name} has no pixels"]
+        channels = [pixels[i::4] for i in range(3)]
+        if min(min(c) for c in channels) < -1e-4 or max(max(c) for c in channels) > 1 + 1e-4:
+            issues.append(f"{path.name} has values outside 0..1")
+        if not allow_flat and max(max(c) - min(c) for c in channels) < 1e-4:
+            issues.append(f"{path.name} is one flat colour, so nothing was baked into it")
+        return issues
+    finally:
+        bpy.data.images.remove(image)
+
+
+def normal_map_issues(path, reference=None, size=None):
+    """A tangent-space normal map: vectors of unit length pointing out of the surface (+Z), stored as linear data.
+
+    Orientation cannot be judged from an arbitrary map: both the OpenGL and the DirectX convention produce
+    plausible images whose mean is near (0.5, 0.5, 1). `reference` is a fixture whose shape is known, baked by
+    this toolkit, and the map is compared against it; without one, the convention is not claimed either way.
+    """
+    issues = texture_issues(path, size=size, color_space="Non-Color")
+    if any("does not exist" in issue for issue in issues):
+        return issues
+    image, pixels = _read_image(path, "Non-Color")
+    try:
+        vectors = [(pixels[i] * 2 - 1, pixels[i + 1] * 2 - 1, pixels[i + 2] * 2 - 1)
+                   for i in range(0, len(pixels), 4)]
+        inside = [v for v in vectors if abs(v[0]) + abs(v[1]) + abs(v[2] - 1) > 1e-6 or v[2] > 0]
+        if not inside:
+            return issues + [f"{Path(path).name} is empty"]
+        lengths = [math.sqrt(x * x + y * y + z * z) for x, y, z in inside]
+        off = sum(not 0.9 <= length <= 1.1 for length in lengths)
+        if off > len(lengths) * 0.02:
+            issues.append(f"{off} of {len(lengths)} normals are not unit length, so this is not a normal map")
+        facing = sum(1 for _, _, z in inside if z < 0)
+        if facing > len(inside) * 0.02:
+            issues.append(f"{facing} normals point into the surface")
+        if reference is not None:
+            issues += _orientation_issues(path, reference)
+        return issues
+    finally:
+        bpy.data.images.remove(image)
+
+
+def _green_gradient(path):
+    """Sum of (green above the middle) minus (green below it), over pixels that carry a normal.
+
+    On the toolkit's dome fixture the upper half of the dome tilts one way and the lower half the other, so the
+    sign of this figure is the green channel's direction: positive for OpenGL (+Y up), negative for DirectX.
+    """
+    image, pixels = _read_image(path, "Non-Color")
+    try:
+        width, height = image.size
+        total = 0.0
+        for y in range(height):
+            for x in range(width):
+                i = (y * width + x) * 4
+                if abs(pixels[i] - 0.5) < 0.02 and abs(pixels[i + 1] - 0.5) < 0.02:
+                    continue  # flat background, no surface to read
+                total += (pixels[i + 1] - 0.5) * (1 if y > height / 2 else -1)
+        return total
+    finally:
+        bpy.data.images.remove(image)
+
+
+def _orientation_issues(path, reference):
+    """Compare a map's green direction with a fixture whose convention is known."""
+    if not Path(reference).exists():
+        return [f"reference fixture {Path(reference).name} is missing, so the convention cannot be judged"]
+    wanted = _green_gradient(reference)
+    found = _green_gradient(path)
+    if abs(wanted) < 1e-6:
+        return [f"reference fixture {Path(reference).name} carries no green gradient to compare against"]
+    if found * wanted < 0:
+        return [f"{Path(path).name} has its green channel inverted against {Path(reference).name}: "
+                f"a DirectX normal map where an OpenGL one is wanted, or the reverse"]
+    return []
 
 
 def triangle_count(obj):

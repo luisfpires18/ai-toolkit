@@ -12,9 +12,10 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | `geometry.py` | `mesh_object`, `loft` (cross-sections, optional tip), `lathe` (revolved profile), `box`, `rect`; live `bevel`, `weighted_normals`, `smooth_by_angle`; `clean`, `recalc_normals`, `triangulate`; `apply_modifiers`, `apply_transforms`, `pivot_to_origin`, `bounds`; `uv_unwrap`; `export_copy` (joined, baked, triangulated copy; sources stay editable) |
 | `uv.py` | `unwrap` (smart project, even island scale, pack), `pack`, `texel_density`, `set_texel_density`, `uv_bounds`; padding is in pixels at a stated texture size |
 | `materials.py` | `pbr` (one Principled BSDF), procedural `metal`, `leather`, `wood`; `METALS` (measured linear base colours), `hex_color` (sRGB hex to linear) |
+| `bake.py` | `bake_map` / `bake_maps` (base colour, normal, roughness, metallic, AO, emission, with high-to-low through a cage), `pack_metallic_smoothness` (Unity) and `pack_orm` (glTF), `baked_material`, `setup` |
 | `render.py` | `studio` (CPU Cycles, gradient studio world, three-light rig carried by the camera), `frame`, `render`, `reference_views`; `VIEWS`: front, back, side, top, three_quarter, isometric, plus a detail view of any box |
 | `export.py` | `fbx` with `FBX_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
-| `validate.py` | `asset_report` / `passed`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
+| `validate.py` | `asset_report` / `passed`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `texture_issues`, `normal_map_issues`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
 Conventions: metres, +Z up, the asset's front faces -Y. `FBX_SETTINGS` is the export call woo-runeforge and woo-rts already use (`FBX_SCALE_ALL`, forward `-Z`, up `Y`, baked space transform, face smoothing, `STRIP` paths), plus triangulation on export.
 
@@ -100,6 +101,24 @@ sys.exit(0 if validate.passed(report) else 1)
 Texel density is texels per metre of surface. It is **advisory and belongs to the asset**: a long sword, a building and a small prop do not share one sensible number, so each build states its own target and `validate.density_issues` judges it against that. `uv.set_texel_density` never shrinks an asset's UVs to make a target fit; when the islands cannot hold the density asked for, it keeps the density that does fit and returns `fits: False` with the texture size that would have been needed, which `density_issues` reports. Raising the size or lowering the target is then the build's decision, taken in the open.
 
 `geometry.uv_unwrap` is unchanged from v0.1.0, margin as a fraction and no repacking, for the callers that already use it.
+
+## Baking procedural materials
+
+```python
+maps = bake.bake_maps(low, ("base_color", "normal"), high=high, out_dir=out, size=1024)
+```
+
+An FBX carries only each material's flat Principled values, so everything a procedural material does with noise, ramps and bump is lost at export. Baking renders that shading into images instead. `high` transfers detail from a high-poly through a cage, which is how a normal map carries shapes the low poly does not have.
+
+Three things about Blender's baking are worth knowing, because each one silently produces a plausible but wrong file, and all three were measured before this module was written:
+
+- **There is no metallic bake type, and the `DIFFUSE` pass is black for a metal**, which has no diffuse albedo. Base colour, metallic and emission are therefore baked by routing that Principled input into an Emission shader and baking `EMIT`, which carries whatever procedural nodes drive the input. On the feasibility panel the `DIFFUSE` pass gave a mean of 0.04 against 0.358 through the emission route.
+- **The bake needs an image target that is both active and selected** in every material, or it cancels, reports one `Info:` line and leaves a black image. `bake_map` checks the result and raises instead.
+- **Geometry sitting where the target sits occludes it**, which turns AO black and poisons cage rays. The target is isolated for the bake and the scene put back afterwards.
+
+Maps are 8-bit PNG, the format the games already use. Base colour and emission are written sRGB, display-encoded, which is what an engine expects and what Unity's sRGB import flag undoes; every other map is linear data and must be imported with sRGB off. Bakes run on CPU Cycles with a fixed seed and no denoising, so a rerun gives the same image.
+
+`validate.texture_issues` checks a texture file is square, a power of two, the size expected, inside 0..1 and not one flat colour. `validate.normal_map_issues` checks unit-length vectors pointing out of the surface, and, **given a reference fixture, the direction of the green channel**: that cannot be judged from an arbitrary map, since both the OpenGL and the DirectX convention look plausible and average near (0.5, 0.5, 1). The fixture is `tests/fixtures/dome_normal_opengl.png`, a dome baked by this toolkit, regenerated by `tests/fixtures/make_normal_fixture.py`; a test holds the committed file to a fresh bake so it cannot drift.
 
 ## Proof asset
 
