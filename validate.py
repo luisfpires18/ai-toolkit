@@ -1,0 +1,366 @@
+"""Technical checks for export meshes and the FBX files made from them.
+
+Each *_issues function returns a list of problems; an empty list passes. Checks read the evaluated mesh (modifiers
+applied). Passing says nothing about how an asset looks: visual approval is a separate, human step (README.md).
+"""
+import hashlib
+import math
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+from .materials import principled
+
+
+def _depsgraph():
+    return bpy.context.evaluated_depsgraph_get()
+
+
+def _mesh(obj):
+    """Evaluated mesh copy; free it with obj.evaluated_get(depsgraph).to_mesh_clear()."""
+    return obj.evaluated_get(_depsgraph()).to_mesh()
+
+
+def _local_bounds(obj):
+    corners = [Vector(c) for c in obj.evaluated_get(_depsgraph()).bound_box]
+    return (Vector([min(c[i] for c in corners) for i in range(3)]),
+            Vector([max(c[i] for c in corners) for i in range(3)]))
+
+
+def mesh_issues(obj, closed=True):
+    """Topology: open or non-manifold edges (when closed), mixed winding, inside-out normals, loose or duplicate
+    vertices, zero-area faces."""
+    bm = bmesh.new()
+    bm.from_object(obj, _depsgraph())
+    try:
+        found = {
+            "non-manifold or open edges": sum(not e.is_manifold for e in bm.edges) if closed else 0,
+            "edges between faces of opposite winding": sum(e.is_manifold and not e.is_contiguous for e in bm.edges),
+            "loose vertices": sum(not v.link_faces for v in bm.verts),
+            "loose edges": sum(not e.link_faces for e in bm.edges),
+            "zero-area faces": sum(f.calc_area() < 1e-12 for f in bm.faces),
+            "duplicate vertices": len(bmesh.ops.find_doubles(bm, verts=bm.verts, dist=1e-6)["targetmap"]),
+        }
+        issues = [f"{n} {what}" for what, n in found.items() if n]
+        if closed and bm.faces and bm.calc_volume(signed=True) <= 0:
+            issues.append("normals point inward (volume is not positive)")
+        return issues
+    finally:
+        bm.free()
+
+
+def transform_issues(obj):
+    """Rotation, scale and location applied (identity transform, no parent), so engines import what was modelled."""
+    issues = [f"parented to {obj.parent.name}"] if obj.parent else []
+    matrix = obj.evaluated_get(_depsgraph()).matrix_world
+    if matrix.determinant() < 0:
+        issues.append("mirrored (negative scale)")
+    if matrix.to_quaternion().angle > 1e-5:
+        issues.append(f"unapplied rotation of {math.degrees(matrix.to_quaternion().angle):.3f} degrees")
+    if (matrix.to_scale() - Vector((1.0, 1.0, 1.0))).length > 1e-5:
+        issues.append(f"unapplied scale {tuple(round(s, 5) for s in matrix.to_scale())}")
+    if matrix.translation.length > 1e-6:
+        issues.append(f"origin at {tuple(round(t, 5) for t in matrix.translation)}, not the world origin")
+    return issues
+
+
+def bounds_issues(obj, lo, hi, tolerance=0.001):
+    """Local bounding box must span lo..hi (metres): this pins the dimensions and where the pivot sits."""
+    got_lo, got_hi = _local_bounds(obj)
+    issues = []
+    for label, want, got in (("min", lo, got_lo), ("max", hi, got_hi)):
+        for axis, w, g in zip("XYZ", want, got):
+            if abs(w - g) > tolerance:
+                issues.append(f"bounds {label} {axis} is {g:.4f} m, expected {w:.4f} ± {tolerance} m")
+    return issues
+
+
+def pbr_issues(mat):
+    """Physically plausible Principled values (the ones exporters read): metallic 0 or 1, metals at least as bright
+    as measured metals, non-metal albedo inside sRGB 30-240 (linear luminance 0.013-0.87), roughness above 0.02."""
+    bsdf = principled(mat)
+    if bsdf is None:
+        return ["no Principled BSDF"]
+    r, g, b, _ = bsdf.inputs["Base Color"].default_value
+    metallic, roughness = bsdf.inputs["Metallic"].default_value, bsdf.inputs["Roughness"].default_value
+    luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    issues = []
+    if 0.05 < metallic < 0.95:
+        issues.append(f"metallic {metallic:.2f}: use 0 or 1")
+    elif metallic >= 0.95 and luminance < 0.45:
+        issues.append(f"metal base colour luminance {luminance:.3f}: measured metals are 0.45 or more")
+    elif metallic <= 0.05 and not 0.013 <= luminance <= 0.87:
+        issues.append(f"albedo luminance {luminance:.3f} outside 0.013-0.87")
+    if roughness < 0.02:
+        issues.append(f"roughness {roughness:.3f}: a perfect mirror")
+    return issues
+
+
+def material_issues(obj, required=()):
+    """Every slot holds a material and is used, faces only use existing slots, required names exist, and each
+    material passes pbr_issues."""
+    slots = [s.material for s in obj.material_slots]
+    if not slots:
+        return ["no materials"]
+    mesh = _mesh(obj)
+    used = {p.material_index for p in mesh.polygons}
+    obj.evaluated_get(_depsgraph()).to_mesh_clear()
+    issues = [f"slot {i} is empty" for i, m in enumerate(slots) if m is None]
+    issues += [f"faces use slot {i}, which does not exist" for i in sorted(used) if i >= len(slots)]
+    issues += [f"slot {i} ({slots[i].name if slots[i] else 'empty'}) is unused"
+               for i in range(len(slots)) if i not in used]
+    names = {m.name for m in slots if m}
+    issues += [f"missing material {name}" for name in required if name not in names]
+    issues += [f"{m.name}: {problem}" for m in dict.fromkeys(m for m in slots if m) for problem in pbr_issues(m)]
+    return issues
+
+
+def uv_issues(obj, unit_square=True):
+    """A UV map exists and, when unit_square, stays inside 0..1 (texture baking needs that)."""
+    mesh = _mesh(obj)
+    try:
+        if not mesh.uv_layers:
+            return ["no UV map"]
+        uvs = [0.0] * (len(mesh.loops) * 2)
+        mesh.uv_layers.active.data.foreach_get("uv", uvs)
+        outside = sum(not -1e-4 <= c <= 1 + 1e-4 for c in uvs)
+        return [f"{outside} UV coordinates outside 0..1"] if unit_square and outside else []
+    finally:
+        obj.evaluated_get(_depsgraph()).to_mesh_clear()
+
+
+def triangle_count(obj):
+    mesh = _mesh(obj)
+    mesh.calc_loop_triangles()
+    count = len(mesh.loop_triangles)
+    obj.evaluated_get(_depsgraph()).to_mesh_clear()
+    return count
+
+
+def budget_issues(obj, max_triangles):
+    count = triangle_count(obj)
+    return [f"{count} triangles, budget {max_triangles}"] if count > max_triangles else []
+
+
+def fingerprint(obj, decimals=5):
+    """SHA-256 of the evaluated mesh: vertex positions rounded to decimals, faces and material indices.
+    Equal across runs when the build is reproducible (FBX and .blend bytes are not: they hold timestamps)."""
+    mesh = _mesh(obj)
+    digest = hashlib.sha256()
+    for v in mesh.vertices:
+        digest.update(" ".join(f"{round(c, decimals) + 0.0:.{decimals}f}" for c in v.co).encode())
+    for p in mesh.polygons:
+        digest.update(f"{p.material_index}:{tuple(p.vertices)}".encode())
+    obj.evaluated_get(_depsgraph()).to_mesh_clear()
+    return digest.hexdigest()
+
+
+def stats(obj):
+    """Facts for reports: triangles, vertices, bounds, dimensions, materials and fingerprint."""
+    lo, hi = _local_bounds(obj)
+    mesh = _mesh(obj)
+    vertices = len(mesh.vertices)
+    obj.evaluated_get(_depsgraph()).to_mesh_clear()
+    return {"triangles": triangle_count(obj), "vertices": vertices,
+            "bounds": [[round(c, 5) for c in lo], [round(c, 5) for c in hi]],
+            "dimensions": [round(c, 5) for c in hi - lo],
+            "materials": [s.material.name for s in obj.material_slots if s.material],
+            "fingerprint": fingerprint(obj)}
+
+
+# What export.FBX_SETTINGS writes: +Y up, +Z front, +X right, 1 file unit = 100 cm.
+FBX_AXES = {"UpAxis": 1, "UpAxisSign": 1, "FrontAxis": 2, "FrontAxisSign": 1, "CoordAxis": 0, "CoordAxisSign": 1,
+            "UnitScaleFactor": 100.0}
+
+
+def _to_blender(x, y, z):
+    """FBX axes back to Blender's: the inverse of up Y, front Z."""
+    return (x, -z, y)
+
+
+def _pair_up(candidates, right):
+    """Largest one-to-one pairing between left items and `right` right items (Kuhn's algorithm).
+
+    candidates[i] lists the right indices left item i may take. Returns {right index: left index}. Taking the
+    closest candidate first would be wrong: two normals can each be within tolerance of both of two mesh normals,
+    and the greedy choice can leave the second one with nothing although a valid pairing exists.
+    """
+    taken = {}
+
+    def claim(left, seen):
+        for j in candidates[left]:
+            if j not in seen:
+                seen.add(j)
+                if j not in taken or claim(taken[j], seen):  # the holder steps aside if it has another candidate
+                    taken[j] = left
+                    return True
+        return False
+
+    for i in range(len(candidates)):
+        claim(i, set())
+    return taken
+
+
+def _normal_issues(data, obj, scale, max_angle=5.0, decimals=5):
+    """Compare the exported corner normals with the source mesh's, allowing max_angle degrees of difference.
+
+    Both sides are grouped by vertex position (rounded to `decimals`, so 10 um by default), because export may
+    reorder vertices and split polygons while keeping each corner's position and normal. Positions and normals are
+    float64 in the file, so the rounded keys match on both sides.
+
+    Where a vertex has as many exported corners as mesh corners, which is the case for the triangulated meshes
+    `geometry.export_copy` makes, `_pair_up` looks for a one-to-one pairing within the tolerance, so two exported
+    normals cannot both stand in for the same corner and a lost corner normal is reported. Where the exporter split
+    polygons there are more exported corners than mesh corners, and each is only matched by direction.
+
+    A mesh of triangles round-trips to within 0.02 degrees. On a mesh with larger polygons the exporter
+    triangulates and recomputes the normals, which differs from Blender's own corner normals by a degree or two on
+    non-planar polygons; hence the tolerance. It still catches inverted normals (180 degrees), flat shading
+    exported as smooth or the reverse, and axis mistakes (90 degrees).
+    """
+    layer = {e.id: e for e in data[b"LayerElementNormal"].elems}
+    mapping = layer[b"MappingInformationType"].props[0].decode()
+    if mapping != "ByPolygonVertex":
+        return [f"normals are mapped {mapping}, expected ByPolygonVertex"]
+    reference = layer[b"ReferenceInformationType"].props[0].decode()
+    values = layer[b"Normals"].props[0]
+    if reference == "IndexToDirect":
+        order = layer[b"NormalsIndex"].props[0]
+    elif reference == "Direct":
+        order = range(len(values) // 3)
+    else:
+        return [f"normals are stored {reference}, expected Direct or IndexToDirect"]
+    corners = data[b"PolygonVertexIndex"].props[0]
+    if len(order) != len(corners):
+        return [f"{len(order)} normals for {len(corners)} polygon corners"]
+
+    coords = data[b"Vertices"].props[0]
+    found = {}
+    for corner, index in zip(corners, order):
+        vertex = corner if corner >= 0 else ~corner  # the last corner of a polygon is stored as ~index
+        position = _to_blender(*(coords[3 * vertex + i] * scale for i in range(3)))
+        found.setdefault(tuple(round(c, decimals) for c in position), []).append(
+            _to_blender(*(values[3 * index + i] for i in range(3))))
+
+    mesh = _mesh(obj)
+    try:
+        wanted = {}
+        for index, loop in enumerate(mesh.loops):
+            key = tuple(round(c, decimals) for c in mesh.vertices[loop.vertex_index].co)
+            wanted.setdefault(key, []).append(tuple(mesh.corner_normals[index].vector))
+    finally:
+        obj.evaluated_get(_depsgraph()).to_mesh_clear()
+
+    issues = []
+    for label, a, b in (("the mesh", wanted, found), ("the file", found, wanted)):
+        extra = [key for key in a if key not in b]
+        if extra:
+            issues.append(f"{len(extra)} vertex positions are in {'the file' if label == 'the mesh' else 'the mesh'}"
+                          f" but not in {label}, for example {extra[0]}")
+    if issues:
+        return issues
+
+    limit, worst, wrong, unmatched = math.cos(math.radians(max_angle)), 0.0, 0, 0
+    for key, normals in found.items():
+        source = wanted[key]
+        dots = [[sum(a * b for a, b in zip(normal, other)) for other in source] for normal in normals]
+        candidates = [[j for j, dot in enumerate(row) if dot >= limit] for row in dots]
+        for row, close in zip(dots, candidates):
+            if not close:  # nothing at this vertex is near this exported normal, however the rest is paired
+                worst = max(worst, math.degrees(math.acos(max(-1.0, min(1.0, max(row, default=-1.0))))))
+        # One exported corner per mesh corner: pair them off, so two exported normals cannot share one corner's.
+        # Where the exporter split polygons there are more exported corners, and each is matched by direction only.
+        if len(source) == len(normals):
+            taken = _pair_up(candidates, len(source))
+            wrong += len(normals) - len(taken)
+            unmatched += len(source) - len(taken)
+        else:
+            wrong += sum(not close for close in candidates)
+            unmatched += sum(not any(row[j] >= limit for row in dots) for j in range(len(source)))
+
+    if wrong:
+        detail = f", worst {worst:.1f} degrees away" if worst > max_angle else ", each near one already paired"
+        issues.append(f"{wrong} exported corner normals do not match the mesh's within {max_angle} degrees{detail}")
+    if unmatched:
+        issues.append(f"{unmatched} of the mesh's corner normals are not in the file")
+    return issues
+
+
+def fbx_issues(path, obj, tolerance=1e-4):
+    """Read an FBX back with the parser bundled in Blender's FBX add-on (no import) and compare it with obj:
+    FBX_AXES, an identity-transform model named like obj, the same triangles and bounds (Blender X, Y, Z as file
+    X, -Z, Y), the same materials, a UV layer, obj's woo_* provenance properties, and every corner normal compared
+    with the mesh's own (`_normal_issues`)."""
+    from io_scene_fbx import parse_fbx
+
+    root, _version = parse_fbx.parse(str(path))
+
+    def children(elem, kind):
+        return [e for e in elem.elems if e.id == kind]
+
+    def props70(elem):
+        return {p.props[0].decode(): p.props[4:] for c in children(elem, b"Properties70") for p in children(c, b"P")}
+
+    def name(elem):
+        return elem.props[1].split(b"\x00\x01")[0].decode()
+
+    settings = props70(children(root, b"GlobalSettings")[0])
+    issues = [f"GlobalSettings {key} is {settings.get(key, [None])[0]}, expected {want}"
+              for key, want in FBX_AXES.items() if settings.get(key, [None])[0] != want]
+    objects = children(root, b"Objects")[0]
+    parent = {c.props[1]: c.props[2] for c in children(children(root, b"Connections")[0], b"C") if c.props[0] == b"OO"}
+    model = next((m for m in children(objects, b"Model") if m.props[2] == b"Mesh" and name(m) == obj.name), None)
+    if model is None:
+        return issues + [f"no mesh model named {obj.name}"]
+    model_props = props70(model)
+    for key, identity in (("Lcl Translation", (0, 0, 0)), ("Lcl Rotation", (0, 0, 0)), ("Lcl Scaling", (1, 1, 1))):
+        got = model_props.get(key, identity)  # an absent property is the identity
+        if any(abs(g - w) > 1e-6 for g, w in zip(got, identity)):
+            issues.append(f"{key} is {list(got)}, expected {list(identity)}")
+    issues += [f"user property {key} missing" for key in obj.keys() if key.startswith("woo_") and key not in model_props]
+
+    geometry = next((g for g in children(objects, b"Geometry") if parent.get(g.props[0]) == model.props[0]), None)
+    if geometry is None:
+        return issues + ["model has no geometry"]
+    data = {e.id: e for e in geometry.elems}
+    triangles, corners = 0, 0
+    for index in data[b"PolygonVertexIndex"].props[0]:
+        corners += 1
+        if index < 0:  # a negative index closes a polygon
+            triangles, corners = triangles + corners - 2, 0
+    if triangles != triangle_count(obj):
+        issues.append(f"{triangles} triangles in the file, {triangle_count(obj)} in Blender")
+    scale = settings.get("UnitScaleFactor", [100.0])[0] / 100.0  # file units to metres
+    coords = data[b"Vertices"].props[0]
+    file_lo = [min(coords[i::3]) * scale for i in range(3)]
+    file_hi = [max(coords[i::3]) * scale for i in range(3)]
+    lo, hi = _local_bounds(obj)
+    want_lo, want_hi = (lo.x, lo.z, -hi.y), (hi.x, hi.z, -lo.y)
+    if any(abs(a - b) > tolerance for a, b in zip(file_lo + file_hi, want_lo + want_hi)):
+        issues.append(f"file bounds {[round(c, 5) for c in file_lo]}..{[round(c, 5) for c in file_hi]} m, "
+                      f"expected {[round(c, 5) for c in want_lo]}..{[round(c, 5) for c in want_hi]}")
+    issues += [f"no {layer.decode()[12:]} layer" for layer in (b"LayerElementNormal", b"LayerElementUV")
+               if layer not in data]
+    if b"LayerElementNormal" in data:
+        issues += _normal_issues(data, obj, scale)
+    in_file = {name(m) for m in children(objects, b"Material") if parent.get(m.props[0]) == model.props[0]}
+    in_blender = {s.material.name for s in obj.material_slots if s.material}
+    if in_file != in_blender:
+        issues.append(f"materials in the file {sorted(in_file)}, in Blender {sorted(in_blender)}")
+    return issues
+
+
+def asset_report(obj, bounds=None, tolerance=0.001, materials=(), max_triangles=None, closed=True):
+    """Every mesh check in one dict {check: [issues]}; see passed()."""
+    report = {"mesh": mesh_issues(obj, closed), "transforms": transform_issues(obj),
+              "materials": material_issues(obj, materials), "uvs": uv_issues(obj)}
+    if bounds:
+        report["bounds"] = bounds_issues(obj, *bounds, tolerance)
+    if max_triangles:
+        report["triangles"] = budget_issues(obj, max_triangles)
+    return report
+
+
+def passed(report):
+    return not any(report.values())

@@ -1,0 +1,153 @@
+"""Studio lighting, camera framing and reference renders.
+
+The three-light rig rides on the camera, so every view of an asset is lit the same way and renders stay comparable
+between iterations. Renders are evidence for visual review; they do not judge quality (README.md).
+"""
+import math
+from pathlib import Path
+
+import bpy
+from mathutils import Euler, Vector
+
+from .geometry import bounds
+
+# Direction from the asset to the camera, and whether the view is orthographic. Blender's front is -Y.
+VIEWS = {
+    "front": ((0.0, -1.0, 0.0), False),
+    "back": ((0.0, 1.0, 0.0), False),
+    "side": ((1.0, 0.0, 0.0), False),
+    "top": ((0.0, 0.0, 1.0), True),
+    "three_quarter": ((1.0, -1.0, 0.7), False),
+    "isometric": ((1.0, -1.0, 1.0), True),  # 35.26 degrees down, orthographic
+}
+
+# Light offsets from the asset centre in camera space (x right, y up, z toward the camera), in asset radii,
+# and power per square metre of light distance, so exposure stays the same at any asset size.
+RIG = {
+    "Key": ((-1.6, 1.4, 1.6), 60.0),
+    "Fill": ((1.8, 0.0, 1.2), 15.0),
+    "Rim": ((0.4, 1.8, -1.8), 80.0),
+}
+
+
+def studio(engine="CYCLES", samples=64, resolution=(1024, 1024), transparent=False, seed=0):
+    """Render settings, a gradient studio world and a camera carrying the light rig; returns the camera.
+
+    Defaults render on the CPU with a fixed seed, so a rerun with the same inputs renders the same image.
+    """
+    scene = bpy.context.scene
+    settings = scene.render
+    settings.engine = engine
+    settings.resolution_x, settings.resolution_y = resolution
+    settings.resolution_percentage = 100
+    settings.film_transparent = transparent
+    settings.image_settings.file_format = "PNG"
+    settings.image_settings.color_mode = "RGBA" if transparent else "RGB"
+    # No time or path metadata in the PNG: reruns write identical files and no local paths leak into evidence.
+    for stamp in ("date", "time", "render_time", "frame", "memory", "hostname", "filename", "scene", "camera"):
+        setattr(settings, f"use_stamp_{stamp}", False)
+    if engine == "CYCLES":
+        cycles = scene.cycles
+        cycles.device, cycles.samples, cycles.seed = "CPU", samples, seed
+        cycles.use_denoising, cycles.denoiser, cycles.denoising_use_gpu = True, "OPENIMAGEDENOISE", False
+    elif engine == "BLENDER_EEVEE":
+        scene.eevee.taa_render_samples = samples
+    view = scene.view_settings
+    view.view_transform, view.look, view.exposure, view.gamma = "AgX", "None", 0.0, 1.0
+    scene.world = _world()
+
+    camera = bpy.data.objects.new("RefCamera", bpy.data.cameras.new("RefCamera"))
+    camera.data.lens = 85.0
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    for name, (offset, power) in RIG.items():
+        light = bpy.data.objects.new(f"Rig{name}", bpy.data.lights.new(f"Rig{name}", "AREA"))
+        light["rig_offset"], light["rig_power"] = offset, power
+        light.parent = camera
+        scene.collection.objects.link(light)
+    return camera
+
+
+def _world():
+    """Dark flat backdrop for the camera; reflections see a gradient from a dark floor to a bright ceiling."""
+    world = bpy.data.worlds.new("Studio")
+    nodes, links = world.node_tree.nodes, world.node_tree.links
+    backdrop = next(n for n in nodes if n.type == "BACKGROUND")
+    backdrop.inputs["Color"].default_value = (0.02, 0.02, 0.022, 1.0)
+    coords, split = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeSeparateXYZ")
+    height = nodes.new("ShaderNodeMapRange")
+    height.inputs["From Min"].default_value = -1.0
+    ramp, environment = nodes.new("ShaderNodeValToRGB"), nodes.new("ShaderNodeBackground")
+    ramp.color_ramp.elements[0].color = (0.01, 0.01, 0.01, 1.0)
+    ramp.color_ramp.elements[1].color = (0.8, 0.8, 0.8, 1.0)
+    path, mix = nodes.new("ShaderNodeLightPath"), nodes.new("ShaderNodeMixShader")
+    output = next(n for n in nodes if n.type == "OUTPUT_WORLD")
+    links.new(coords.outputs["Generated"], split.inputs["Vector"])
+    links.new(split.outputs["Z"], height.inputs["Value"])
+    links.new(height.outputs["Result"], ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"], environment.inputs["Color"])
+    links.new(path.outputs["Is Camera Ray"], mix.inputs["Fac"])
+    links.new(environment.outputs["Background"], mix.inputs[1])
+    links.new(backdrop.outputs["Background"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], output.inputs["Surface"])
+    return world
+
+
+def _aim(direction):
+    """Rotation that points a camera or light along direction, image up toward +Z (or +Y when looking straight down)."""
+    if abs(direction.normalized().z) > 0.9999:
+        return Euler((0.0, 0.0, 0.0)) if direction.z < 0 else Euler((math.pi, 0.0, 0.0))
+    return direction.to_track_quat("-Z", "Y").to_euler()
+
+
+def frame(camera, lo, hi, view="front", margin=1.08):
+    """Aim the camera and its lights so the box lo..hi fills the frame from a VIEWS name or a direction vector."""
+    direction, ortho = VIEWS[view] if isinstance(view, str) else (view, False)
+    direction = Vector(direction).normalized()
+    lo, hi = Vector(lo), Vector(hi)
+    centre, radius = (lo + hi) / 2, max((hi - lo).length / 2, 1e-4) * margin
+    scene = bpy.context.scene
+    aspect = max(scene.render.resolution_x, scene.render.resolution_y) / min(scene.render.resolution_x,
+                                                                             scene.render.resolution_y)
+    lens = camera.data
+    if ortho:
+        lens.type, lens.ortho_scale = "ORTHO", 2 * radius * aspect
+        distance = 4 * radius
+    else:
+        lens.type = "PERSP"
+        distance = radius / math.sin(math.atan(math.tan(lens.angle / 2) / aspect))  # sphere fits the short side
+    lens.clip_start, lens.clip_end = max(1e-4, (distance - radius) / 2), (distance + radius) * 2
+    camera.location = centre + direction * distance
+    camera.rotation_euler = _aim(-direction)
+    target = Vector((0.0, 0.0, -distance))  # the asset centre in camera space
+    for light in camera.children:
+        offset = Vector(light["rig_offset"]) * radius
+        light.location = target + offset
+        light.rotation_euler = _aim(-offset)
+        light.data.size = radius * 1.2
+        light.data.energy = light["rig_power"] * offset.length ** 2
+
+
+def render(path):
+    """Render the scene camera to a PNG file; returns the path."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bpy.context.scene.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
+    return path
+
+
+def reference_views(objects, out_dir, name, views=("front", "side", "three_quarter"), detail=None,
+                    detail_view="three_quarter"):
+    """Render each view of the objects to out_dir/<name>_<view>.png, plus <name>_detail.png framing the world box
+    detail=(lo, hi) when given. Call studio() first; returns the paths."""
+    camera = bpy.context.scene.camera
+    lo, hi = bounds(objects)
+    paths = []
+    for view in views:
+        frame(camera, lo, hi, view)
+        paths.append(render(Path(out_dir) / f"{name}_{view}.png"))
+    if detail:
+        frame(camera, *detail, detail_view, margin=1.0)
+        paths.append(render(Path(out_dir) / f"{name}_detail.png"))
+    return paths
