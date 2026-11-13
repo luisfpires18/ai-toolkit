@@ -347,6 +347,11 @@ def texture_issues(path, size=None, color_space="Non-Color", allow_flat=False):
         bpy.data.images.remove(image)
 
 
+MAX_OFF_LENGTH = 0.02   # share of *smooth* pixels that may fall outside unit length
+MAX_EDGE_SHARE = 0.5    # above this, neighbouring pixels disagree everywhere and it is not a normal map
+EDGE_ANGLE = 20.0       # degrees between neighbouring normals that marks a pixel as sitting on an edge
+
+
 def normal_map_issues(path, reference=None, size=None):
     """A tangent-space normal map: vectors of unit length pointing out of the surface (+Z), stored as linear data.
 
@@ -362,18 +367,57 @@ def normal_map_issues(path, reference=None, size=None):
         return issues
     image, pixels = _read_image(path, "Non-Color")
     try:
-        # Pixels the bake never wrote stay black, which is not a direction; only written ones are judged.
-        inside = [(pixels[i] * 2 - 1, pixels[i + 1] * 2 - 1, pixels[i + 2] * 2 - 1)
-                  for i in range(0, len(pixels), 4)
-                  if pixels[i] + pixels[i + 1] + pixels[i + 2] > 0.01]
+        width, height = image.size
+
+        def vector(x, y):
+            """The normal at a pixel, or None where the bake never wrote one and the pixel stayed black."""
+            i = (y * width + x) * 4
+            if pixels[i] + pixels[i + 1] + pixels[i + 2] <= 0.01:
+                return None
+            return (pixels[i] * 2 - 1, pixels[i + 1] * 2 - 1, pixels[i + 2] * 2 - 1)
+
+        # A pixel whose neighbours point in a very different direction sits on an edge in the map, where the
+        # value is a blend of two directions and is legitimately *shorter* than either. It can never be longer:
+        # a blend of unit vectors has length at most one. So edge pixels keep a bound of their own, the ceiling
+        # of the same band, while the full rule stays on every other pixel.
+        limit = math.cos(math.radians(EDGE_ANGLE))
+        inside, smooth, edge_lengths = [], [], []
+        for y in range(height):
+            for x in range(width):
+                here = vector(x, y)
+                if here is None:
+                    continue
+                inside.append(here)
+                length = math.sqrt(sum(c * c for c in here)) or 1e-12
+                neighbours = [vector(nx, ny) for nx, ny in
+                              ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+                              if 0 <= nx < width and 0 <= ny < height]
+                steep = False
+                for other in neighbours:
+                    if other is None:
+                        continue
+                    span = math.sqrt(sum(c * c for c in other)) or 1e-12
+                    if sum(a * b for a, b in zip(here, other)) / (length * span) < limit:
+                        steep = True
+                        break
+                if steep:
+                    edge_lengths.append(length)
+                else:
+                    smooth.append(length)
         if not inside:
             return issues + [f"{Path(path).name} is empty"]
-        lengths = [math.sqrt(x * x + y * y + z * z) for x, y, z in inside]
-        off = sum(not 0.9 <= length <= 1.1 for length in lengths)
-        if off > len(lengths) * 0.02:
-            issues.append(f"{off} of {len(lengths)} normals are not unit length, so this is not a normal map")
-        # A few normals tip past the horizon at a steep silhouette, so only a wholesale failure is reported: an
-        # object-space map, or one baked in the wrong space, has most of its normals facing the wrong way.
+
+        off = sum(not 0.9 <= length <= 1.1 for length in smooth)
+        if smooth and off > len(smooth) * MAX_OFF_LENGTH:
+            issues.append(f"{off} of {len(smooth)} normals away from an edge are not unit length, "
+                          f"so this is not a normal map")
+        over = sum(length > 1.1 for length in edge_lengths)
+        if edge_lengths and over > len(edge_lengths) * MAX_OFF_LENGTH:
+            issues.append(f"{over} of {len(edge_lengths)} normals on an edge are longer than unit length, "
+                          f"which no blend of normals can be, so this is not a normal map")
+        if len(edge_lengths) > len(inside) * MAX_EDGE_SHARE:
+            issues.append(f"{len(edge_lengths)} of {len(inside)} pixels disagree with their neighbours by more "
+                          f"than {EDGE_ANGLE:.0f} degrees, so this is not a normal map")
         facing = sum(1 for _, _, z in inside if z < 0)
         if facing > len(inside) * 0.1:
             issues.append(f"{facing} of {len(inside)} normals point into the surface, so this is not a "

@@ -252,10 +252,46 @@ class TextureValidation(unittest.TestCase):
     def test_a_missing_reference_is_reported_not_ignored(self):
         self.assertIn("missing", " ".join(validate.normal_map_issues(DOME, reference=self.out / "gone.png")))
 
+    def test_the_unit_length_threshold_holds_at_its_boundary(self):
+        """A tight band on each vector, with room in the count for the pixels a steep wall interpolates.
+
+        Away from an edge the rule is the strict one it always was, a fiftieth. Measured on this toolkit's own
+        bakes: a flat bake has no smooth pixel outside the band and an engraved one 1.14 per cent, under that
+        rule, while in random noise every pixel disagrees with its neighbours and the separate edge rule
+        catches it. These two cases pin the length rule either side of where it is set.
+        """
+        size, flat = 64, (0.5, 0.5, 1.0)
+        for share, rejected in ((0.01, False), (0.1, True)):
+            pixels = []
+            for index in range(size * size):
+                if index < size * size * share:
+                    pixels += [0.5, 0.5, 0.75, 1.0]  # half length: what a wall's midpoint looks like
+                else:
+                    pixels += [*flat, 1.0]
+            issues = validate.normal_map_issues(self.write(f"share{share}", size, size, pixels))
+            self.assertEqual(bool(issues), rejected, f"{share:.0%} off unit length: {issues}")
+
+    def test_edge_pixels_are_bounded_too(self):
+        """An edge pixel blends two directions, so it may be short but never long: no blend exceeds unit."""
+        size, middle = 32, 16
+        tilted = {-1: (0.2, 0.5, 0.9), 1: (0.8, 0.5, 0.9)}  # unit normals leaning 37 degrees left and right
+        legitimate, malformed = [], []
+        for y in range(size):
+            for x in range(size):
+                side = tilted[-1 if x < middle else 1]
+                legitimate += [*side, 1.0]
+                # The same map, but the seam column holds a vector of length 1.73, which no blend can be.
+                malformed += [1.0, 1.0, 1.0, 1.0] if x == middle else [*side, 1.0]
+
+        self.assertEqual(validate.normal_map_issues(self.write("blend", size, size, legitimate)), [])
+        issues = " ".join(validate.normal_map_issues(self.write("toolong", size, size, malformed)))
+        self.assertIn("longer than unit length", issues)
+
     def test_a_colour_image_is_not_a_normal_map(self):
         noise = [(i * 37 % 101) / 101 for i in range(64 * 64 * 4)]
         issues = " ".join(validate.normal_map_issues(self.write("noise", 64, 64, noise)))
-        self.assertIn("not a normal map", issues)
+        self.assertIn("normal map", issues)  # caught as not tangent-space, as not unit length, or as both
+        self.assertTrue(issues)
 
 
 class Fixture(unittest.TestCase):

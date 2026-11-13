@@ -9,8 +9,8 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | Module | Holds |
 |---|---|
 | `__init__.py` | `reset_scene()` (factory settings, metric units; refuses in an interactive Blender), `toolkit_commit()`, version |
-| `geometry.py` | `mesh_object`, `loft` (cross-sections, optional tip), `lathe` (revolved profile), `box`, `rect`; live `bevel`, `weighted_normals`, `smooth_by_angle`; `clean`, `recalc_normals`, `triangulate`; `apply_modifiers`, `apply_transforms`, `pivot_to_origin`, `bounds`; `uv_unwrap`; `export_copy` (joined, baked, triangulated copy; sources stay editable) |
-| `carve.py` | `difference`, `union`, `intersect` with the solver chosen from the geometry and the result checked; `finish_edges` for the edges a cut leaves |
+| `geometry.py` | `repeat`, `mirror_seam`, `mirror_copy`, `shells`; `mesh_object`, `loft` (cross-sections, optional tip), `lathe` (revolved profile), `box`, `rect`; live `bevel`, `weighted_normals`, `smooth_by_angle`; `clean`, `recalc_normals`, `triangulate`; `apply_modifiers`, `apply_transforms`, `pivot_to_origin`, `bounds`; `uv_unwrap`; `export_copy` (joined, baked, triangulated copy; sources stay editable) |
+| `carve.py` | `difference`, `union`, `intersect` with the solver chosen from the geometry and the result checked; `finish_edges` for the edges a cut leaves; `engrave`, `emboss` and `engrave_profile` |
 | `uv.py` | `unwrap` (smart project, even island scale, pack), `pack`, `texel_density`, `set_texel_density`, `uv_bounds`; padding is in pixels at a stated texture size |
 | `materials.py` | `pbr` (one Principled BSDF), procedural `metal`, `leather`, `wood`; `METALS` (measured linear base colours), `hex_color` (sRGB hex to linear) |
 | `bake.py` | `bake_map` / `bake_maps` (base colour, normal, roughness, metallic, AO, emission, with high-to-low through a cage), `pack_metallic_smoothness` (Unity) and `pack_orm` (glTF), `baked_material`, `setup` |
@@ -139,6 +139,34 @@ Everything in `geometry` adds material; `carve` takes it away. A boolean is the 
 
 `validate.self_intersection_issues` is the gap v0.1 and v0.2 documented. It tests triangle pairs over a spatial grid, with a `limit` on how many pairs it will try, and **a run that exhausts the budget says so** rather than passing: an empty list is checked and clean, a finding is broken, and the "stopped" message is unknown, which `asset_report` fails on like any other issue.
 
+## Engraving and modular geometry
+
+```python
+carve.engrave(high, faces=lambda f: f.normal.z > 0.9, width=0.004, depth=0.0012, border=0.02)  # a groove
+carve.engrave(high, faces=lambda f: f.normal.z > 0.9, depth=0.0012, border=0.02)               # a panel
+carve.engrave_profile(plate, [(-0.06, 0), (0, 0.03), (0.06, 0)], width=0.004, depth=0.002)  # a groove
+```
+
+`engrave` sinks a recess on the faces you choose and `emboss` raises the same shape, both along each face's own normal, so a curved surface works as well as a flat one. A `width` makes a band following the face, which is a border groove; without one, everything inside the border sinks, which is a panel. `faces` takes indices, a predicate, or None for every face; a border needs an edge to inset from, so asking for one on every face of a closed solid is refused rather than fudged, and so is a band too wide for its face, which would fold the face back on itself and turn the recess into a bump.
+
+Two notes from building it. The recess comes from the inset operator's own depth, not from moving the inset face's vertices, which are shared with the ring around them and drag the whole surface along. And it is the **band** that is sunk, not the middle that is sunk and levelled again: the levelling step is relative to geometry that has already moved and pushes the middle past the surface it came from.
+
+**A groove along a path of your own is `engrave_profile`**, which cuts the points it is given as a boolean and inherits the solver rules and result checks from `difference`. Each segment is built from its own corners, so the groove lies in whichever of `XY`, `XZ` or `YZ` was asked for.
+
+**No fonts.** A typeface is a licensed third-party asset, so nothing here engraves text. A game that wants lettering supplies its own font, in its own repository.
+
+A recess of a millimetre or two is usually meant for a normal map rather than for the shipped mesh. Engrave the high poly, leave the low poly flat, and let `bake.bake_maps(low, high=high)` carry it over; a test holds exactly that, with the low poly still six faces afterwards.
+
+For repeated and mirrored parts:
+
+```python
+geo.repeat(rib, 5, (0.03, 0, 0))       # five separate shells
+geo.mirror_seam(half, "X")             # a half-shape completed into one closed solid
+geo.mirror_copy(bracket, "X")          # a finished solid and its twin: two shells
+```
+
+Mirroring is about the **world** plane, so the object's transform is applied first. A Mirror modifier works about the object's own origin, and a solid moved off the plane would otherwise be mirrored onto itself: a box at x 0.04..0.08 came back as eight duplicate vertices rather than a twin. `mirror_seam` is only for a shape that is open along the plane and refuses anything else, since mirroring a closed solid welds nothing while looking finished. Nothing here welds two solids together: that is `carve.union`, which removes the faces between them.
+
 ## The manifest: what a build produced
 
 Each asset gets `<asset>.json` beside its FBX, written whole, holding the mesh, the materials, every texture with its size, colour space, hash and **the Unity importer settings it has to be given**, the renders, the provenance and the validation report. The folder's `manifest.json` is an index derived from those: a build updates only its own entry and keeps the others, the way woo-runeforge's `build_weapons.py` already does, so rebuilding one asset never drops the rest.
@@ -201,11 +229,12 @@ Same mesh, same camera, same lighting. The rivets on the right are in the normal
 | CPU Cycles studio renders: six named views, a detail view, and procedural-versus-baked comparison | Contact sheets; comparison against reference images |
 | Unity-style FBX export, checked by reading the file back | Engine presets for Unreal and Godot; glTF/GLB export |
 | Per-asset manifest and folder index, with the Unity importer settings each texture needs | A consumer that applies those settings, which belongs in a game repository |
-| Mesh, transform, bounds, material, PBR, UV, density, texture, normal-map, manifest, URP and FBX checks; fingerprint; provenance stamps | Engraving, rigging, LODs and animation (excluded from this phase) |
+| Mesh, transform, bounds, material, PBR, UV, density, texture, normal-map, manifest, URP and FBX checks; fingerprint; provenance stamps | Rigging, LODs and animation (Phases 4 and 5) |
+| Boolean carving and edge finishing; recessed engraving and embossing, as a band or a panel; grooves along a path; repeating and mirroring; shells, interior faces, n-gons and self-intersection | Sculpting, remeshing for detail, texture-space displacement |
 
 The plan this was built to is [PLAN-v0.2.md](PLAN-v0.2.md), approved by the owner on 2026-11-13.
 
-The toolkit's overall sequence is the seven-phase roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11), which is separate from these version numbers. Phase 1 is v0.1.0 and Phase 2 is v0.2.0, both complete. Phase 3, advanced geometry and engraving, is approved and planned in [PLAN-v0.3.md](PLAN-v0.3.md); it is not implemented yet. Adoption in a game repository is Phase 7 and is not authorized.
+The toolkit's overall sequence is the seven-phase roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11), which is separate from these version numbers. Phase 1 is v0.1.0 and Phase 2 is v0.2.0, both complete. Phase 3, advanced geometry and engraving, is approved and planned in [PLAN-v0.3.md](PLAN-v0.3.md): its carving and edge finishing are merged, its engraving and modular geometry are in review, and its validation, proof asset and the 0.3.0 release remain. Adoption in a game repository is Phase 7 and is not authorized.
 
 ## Limitations and known gaps
 

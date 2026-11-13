@@ -220,3 +220,90 @@ def export_copy(objects, name, collection=None, triangles=True):
     if triangles:
         triangulate(first)
     return first
+
+
+def repeat(obj, count, offset):
+    """`count` copies of the mesh spaced by `offset` metres, each a separate piece. Applies the transform.
+
+    Nothing is welded. A row of rivets is many shells, and that is the honest shape of it: welding copies that
+    touch leaves the faces they share sealed inside the mesh, measured at 8 non-manifold edges and 48 duplicate
+    vertices. Copies that touch and must become one solid go through `carve.union`.
+    """
+    if count < 1:
+        raise ValueError("count must be at least 1")
+    # The array's offset is in the object's own space, so the transform is applied first and the offset is the
+    # metres it claims to be. On a scaled object it would otherwise be that many of the object's units.
+    apply_transforms(obj)
+    modifier = obj.modifiers.new("Repeat", "ARRAY")
+    modifier.count = count
+    modifier.use_relative_offset = False
+    modifier.use_constant_offset = True
+    modifier.constant_offset_displace = offset
+    modifier.use_merge_vertices = False
+    apply_modifiers(obj)
+    return obj
+
+
+def _mirror(obj, axis, merge, tolerance):
+    # Mirroring is about the world plane, so the transform is applied first. A Mirror modifier works about the
+    # object's own origin, and an object moved away from the plane would otherwise be mirrored onto itself: a
+    # box at x 0.04..0.08 whose mesh is centred on its origin comes back as 8 duplicate vertices, not a twin.
+    apply_transforms(obj)
+    modifier = obj.modifiers.new("Mirror", "MIRROR")
+    modifier.use_axis = tuple(a == axis.upper() for a in "XYZ")
+    modifier.use_mirror_merge = merge
+    modifier.use_clip = merge
+    modifier.merge_threshold = tolerance
+    apply_modifiers(obj)
+    return obj
+
+
+def mirror_seam(obj, axis="X", tolerance=1e-5):
+    """Complete a half-shape across the world mirror plane into one closed solid, welding the seam.
+
+    This is for a shape that is *open along the plane*, which is what makes a seam: its two halves become one
+    piece. It refuses anything else, because mirroring a shape that is already closed, or one that does not
+    reach the plane, welds nothing and leaves two solids overlapping or floating apart while looking finished.
+    For those, `mirror_copy` is the honest answer.
+    """
+    index = "XYZ".index(axis.upper())
+    bpy.context.view_layer.update()  # matrix_world lags behind a location set since the last update
+    on_plane = [v for v in obj.data.vertices if abs((obj.matrix_world @ v.co)[index]) <= tolerance]
+    if not on_plane:
+        raise ValueError(f"{obj.name} has no vertices on the {axis.upper()} plane, so there is no seam to weld. "
+                         f"Use mirror_copy for a finished solid and its twin")
+    boundary = {v.index for edge in obj.data.edges
+                for v in (obj.data.vertices[edge.vertices[0]], obj.data.vertices[edge.vertices[1]])
+                if _boundary_edge(obj.data, edge)}
+    if not ({v.index for v in on_plane} & boundary):
+        raise ValueError(f"{obj.name} touches the {axis.upper()} plane but is closed there, so mirroring it "
+                         f"would weld nothing. Use mirror_copy, or open the shape along the plane")
+    return _mirror(obj, axis, merge=True, tolerance=tolerance)
+
+
+def mirror_copy(obj, axis="X"):
+    """A finished solid and its mirrored twin across the world plane: two separate pieces, nothing welded.
+
+    Returns {"shells": n, "overlapping": bool}. Overlapping twins are not joined here; `carve.union` does that
+    and removes the faces between them, which welding cannot.
+    """
+    index = "XYZ".index(axis.upper())
+    bpy.context.view_layer.update()
+    low, high = bounds([obj])
+    crosses = low[index] < -1e-9 and high[index] > 1e-9
+    _mirror(obj, axis, merge=False, tolerance=0.0)
+    from . import validate  # local: validate reads geometry, so the import stays inside the call
+
+    return {"shells": validate.shell_count(obj), "overlapping": crosses}
+
+
+def _boundary_edge(mesh, edge):
+    """True when only one face uses this edge, which is what an open border is made of."""
+    return sum(1 for p in mesh.polygons if edge.key[0] in p.vertices and edge.key[1] in p.vertices) == 1
+
+
+def shells(obj):
+    """How many separate pieces the mesh is in; the count `validate.shell_issues` judges."""
+    from . import validate
+
+    return validate.shell_count(obj)
