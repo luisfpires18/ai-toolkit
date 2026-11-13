@@ -187,6 +187,8 @@ Same mesh, same camera, same lighting. The rivets on the right are in the normal
 
 The plan this was built to is [PLAN-v0.2.md](PLAN-v0.2.md), approved by the owner on 2026-11-13.
 
+The toolkit's overall sequence is the seven-phase roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11), which is separate from these version numbers. Phase 1 is v0.1.0 and Phase 2 is v0.2.0, both complete. Phase 3, advanced geometry and engraving, is approved and planned in [PLAN-v0.3.md](PLAN-v0.3.md); it is not implemented yet. Adoption in a game repository is Phase 7 and is not authorized.
+
 ## Limitations and known gaps
 
 - An FBX still carries only each material's flat Principled values. Procedural detail reaches an engine through the baked maps, not through the mesh file, so an asset that is exported without baking looks flat in game.
