@@ -187,15 +187,14 @@ def pivot_to_origin(obj, point=None):
 
 
 def uv_unwrap(obj, angle=66.0, margin=0.01):
-    """Smart UV Project every face into the active UV map: islands packed without overlap inside 0..1."""
-    obj.data.polygons.foreach_set("select", [True] * len(obj.data.polygons))
-    bpy.context.view_layer.objects.active = obj
-    ctx = dict(active_object=obj, object=obj, selected_objects=[obj], selected_editable_objects=[obj])
-    with bpy.context.temp_override(**ctx):
-        bpy.ops.object.mode_set(mode="EDIT")
-    with bpy.context.temp_override(edit_object=obj, **ctx):
-        bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin)
-        bpy.ops.object.mode_set(mode="OBJECT")
+    """Smart UV Project every face into the active UV map: islands packed without overlap inside 0..1.
+
+    `margin` is a fraction of the square. For texture work use `uv.unwrap`, which asks for padding in pixels at a
+    stated texture size and evens out texel density; this stays for the callers that already use it.
+    """
+    from . import uv
+
+    uv._edit(obj, lambda: bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin))
 
 
 def export_copy(objects, name, collection=None, triangles=True):

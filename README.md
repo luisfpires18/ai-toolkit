@@ -10,10 +10,11 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 |---|---|
 | `__init__.py` | `reset_scene()` (factory settings, metric units; refuses in an interactive Blender), `toolkit_commit()`, version |
 | `geometry.py` | `mesh_object`, `loft` (cross-sections, optional tip), `lathe` (revolved profile), `box`, `rect`; live `bevel`, `weighted_normals`, `smooth_by_angle`; `clean`, `recalc_normals`, `triangulate`; `apply_modifiers`, `apply_transforms`, `pivot_to_origin`, `bounds`; `uv_unwrap`; `export_copy` (joined, baked, triangulated copy; sources stay editable) |
+| `uv.py` | `unwrap` (smart project, even island scale, pack), `pack`, `texel_density`, `set_texel_density`, `uv_bounds`; padding is in pixels at a stated texture size |
 | `materials.py` | `pbr` (one Principled BSDF), procedural `metal`, `leather`, `wood`; `METALS` (measured linear base colours), `hex_color` (sRGB hex to linear) |
 | `render.py` | `studio` (CPU Cycles, gradient studio world, three-light rig carried by the camera), `frame`, `render`, `reference_views`; `VIEWS`: front, back, side, top, three_quarter, isometric, plus a detail view of any box |
 | `export.py` | `fbx` with `FBX_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
-| `validate.py` | `asset_report` / `passed`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `budget_issues`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
+| `validate.py` | `asset_report` / `passed`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
 Conventions: metres, +Z up, the asset's front faces -Y. `FBX_SETTINGS` is the export call woo-runeforge and woo-rts already use (`FBX_SCALE_ALL`, forward `-Z`, up `Y`, baked space transform, face smoothing, `STRIP` paths), plus triangulation on export.
 
@@ -91,6 +92,14 @@ sys.exit(0 if validate.passed(report) else 1)
 ```
 
 `ModelImport3D` and `ModelAxisFix` in that repository then import the FBX as they do today.
+
+## UVs for texture work
+
+`uv.unwrap(obj, padding=8, size=1024)` unwraps, gives every island the same texel density and packs it, with the padding asked for in **pixels at that texture size**, because bleeding between islands is a pixel problem. `validate.uv_island_issues` then checks the layout a bake needs: a UV map exists, nothing falls outside 0..1, no two faces overlap, the border is at least the padding, and the island count is within a cap.
+
+Texel density is texels per metre of surface. It is **advisory and belongs to the asset**: a long sword, a building and a small prop do not share one sensible number, so each build states its own target and `validate.density_issues` judges it against that. `uv.set_texel_density` never shrinks an asset's UVs to make a target fit; when the islands cannot hold the density asked for, it keeps the density that does fit and returns `fits: False` with the texture size that would have been needed, which `density_issues` reports. Raising the size or lowering the target is then the build's decision, taken in the open.
+
+`geometry.uv_unwrap` is unchanged from v0.1.0, margin as a fraction and no repacking, for the callers that already use it.
 
 ## Proof asset
 
