@@ -100,7 +100,7 @@ sys.exit(0 if validate.passed(report) else 1)
 - Three materials (`Steel` from the measured iron colour, `Hickory`, `Leather`), each passing `pbr_issues`.
 - One joined export mesh `test_hammer`: identity transform, pivot at the grip centre, bounds -0.055..0.075 × ±0.0177 × -0.073..0.265 m (0.130 × 0.0354 × 0.338 m), 2,772 triangles, Smart UV map.
 - Outputs in `toolkit/blender/out/hammer/` (gitignored): `test_hammer.blend` (editable parts with live modifiers in `Source`, the baked mesh in `Export`), `test_hammer.fbx`, `test_hammer.json` (provenance, stats, every check) and the renders.
-- Reproducible: two builds give the same geometry `fingerprint` (`f415c0b3…` on Blender 5.2.3) and byte-identical PNGs on the same machine. FBX and `.blend` bytes differ between runs because both hold timestamps.
+- Reproducible: two builds give the same geometry `fingerprint` and byte-identical PNGs on the same machine. On Blender 5.2.3 the fingerprint is `f415c0b3ce590e9b3ed13db7c58ac310fd8a2406e0b2f9da6dd8e5d085451632`; a change to the asset's geometry changes it, so it is the baseline a regression test holds. FBX and `.blend` bytes differ between runs because both hold timestamps.
 
 Renders from `bash scripts/blender.sh toolkit/blender/examples/hammer.py --size 512` (64 samples):
 
@@ -121,6 +121,8 @@ Renders from `bash scripts/blender.sh toolkit/blender/examples/hammer.py --size 
 | CPU Cycles studio renders: six named views and a detail view; EEVEE and Workbench via `engine=` | Contact sheets; comparison against reference images |
 | Unity-style FBX export, checked by reading the file back | Engine presets for Unreal and Godot; glTF/GLB export |
 | Mesh, transform, bounds, material, PBR, UV, budget and FBX checks; fingerprint; provenance stamps | Engraving, rigging, LODs and animation (excluded from this phase) |
+
+Texture baking, UV padding and texel density, an export manifest and baked-versus-procedural comparison renders are planned for v0.2: [PLAN-v0.2.md](PLAN-v0.2.md), proposed and awaiting the owner's approval.
 
 ## Limitations and known gaps
 
