@@ -54,9 +54,9 @@ def texture_entry(path, kind, relative_to=None):
 
 
 def build(asset_id, mesh, materials, textures=(), renders=None, provenance=None, checks=None, passed=None,
-          rig=None, lods=None):
+          rig=None, lods=None, budget=None):
     """Assemble the per-asset record. `mesh` and `materials` come from the caller, which knows what it built.
-    `rig` (from rig_entry) and `lods` (from lod_entry) are added only when given, so other records stay the same."""
+    `rig` (from rig_entry), `lods` (from lod_entry) and `budget` (from validate.budget) are added only when given, so other records stay the same."""
     report = checks or {}
     data = {"schema": SCHEMA, "asset_id": asset_id, "mesh": mesh, "materials": list(materials),
             "textures": list(textures), "renders": renders or {}, "provenance": provenance or {},
@@ -65,6 +65,8 @@ def build(asset_id, mesh, materials, textures=(), renders=None, provenance=None,
         data["rig"] = rig
     if lods is not None:
         data["lods"] = lods
+    if budget is not None:
+        data["budget"] = budget
     return data
 
 

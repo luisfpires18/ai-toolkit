@@ -556,6 +556,22 @@ def manifest_issues(path):
         issues += _rig_entry_issues(data["rig"])
     if "lods" in data:
         issues += _lod_entry_issues(data["lods"])
+    if "budget" in data:
+        issues += _budget_entry_issues(data["budget"])
+    return issues
+
+
+def _budget_entry_issues(entry):
+    """The types validate.budget writes."""
+    if not isinstance(entry, dict):
+        return ["budget is not an object"]
+    issues = []
+    for key in ("triangles", "draw_calls"):
+        if not isinstance(entry.get(key), int) or isinstance(entry.get(key), bool) or entry[key] < 0:
+            issues.append(f"budget {key} is not a whole number")
+    for key in ("texture_mib_uncompressed", "texture_mib_compressed"):
+        if not _number(entry.get(key)) or entry[key] < 0:
+            issues.append(f"budget {key} is not a size")
     return issues
 
 
@@ -1464,3 +1480,82 @@ def lod_issues(lods, max_deviation, max_normal_angle=20.0, tolerance=0.1):
         elif uvs_clean:
             issues += [f"{label}: {issue}" for issue in uv_issues(obj)]
     return issues
+
+
+def triangle_quality_issues(obj, min_angle=1.0):
+    """Polygons that are not triangles, and triangles with an inner angle under min_angle degrees: slivers shade
+    badly and cost rasterisation for no visible area. Reads the evaluated mesh."""
+    mesh = _mesh(obj)
+    try:
+        mesh.calc_loop_triangles()
+        polygons = sum(len(p.vertices) != 3 for p in mesh.polygons)
+        slivers = 0
+        for tri in mesh.loop_triangles:
+            a, b, c = (mesh.vertices[i].co for i in tri.vertices)
+            angles = []
+            for p, q, r in ((a, b, c), (b, c, a), (c, a, b)):
+                u, v = q - p, r - p
+                angles.append(math.degrees(u.angle(v, 0.0)) if u.length and v.length else 0.0)
+            slivers += min(angles) < min_angle
+    finally:
+        obj.evaluated_get(_depsgraph()).to_mesh_clear()
+    issues = [f"{polygons} polygons are not triangles"] if polygons else []
+    return issues + ([f"{slivers} triangles have an angle under {min_angle:g} degrees"] if slivers else [])
+
+
+def draw_calls(objects):
+    """Draw calls an engine issues for the objects, one per material each object's faces use (an object whose
+    faces use no material slot counts one). Batching objects that share materials lowers it."""
+    total = 0
+    for obj in objects:
+        mesh = _mesh(obj)
+        try:
+            materials = {obj.material_slots[p.material_index].material if p.material_index < len(obj.material_slots)
+                         else None for p in mesh.polygons}
+        finally:
+            obj.evaluated_get(_depsgraph()).to_mesh_clear()
+        total += max(1, len(materials))
+    return total
+
+
+# Bytes per pixel of the block-compressed formats Unity picks on desktop for each kind of map.
+COMPRESSED_BPP = {"normal": 1.0, "roughness": 0.5, "metallic": 0.5, "ao": 0.5}  # BC5; BC4; others BC7 at 1.0
+MIPS = 4.0 / 3.0  # a full mip chain adds a third
+
+
+def texture_memory(textures):
+    """Estimated GPU memory of textures [(path, kind)] in bytes, each with a full mip chain: {"uncompressed":
+    RGBA8, "compressed": BC7 for colour, BC5 for normal maps, BC4 for single-channel data}. Estimates only: the
+    engine and platform decide the real format."""
+    totals = {"uncompressed": 0.0, "compressed": 0.0}
+    for path, kind in textures:
+        image = bpy.data.images.load(str(path), check_existing=False)
+        try:
+            width, height = image.size
+        finally:
+            bpy.data.images.remove(image)
+        totals["uncompressed"] += width * height * 4 * MIPS
+        totals["compressed"] += width * height * COMPRESSED_BPP.get(kind, 1.0) * MIPS
+    return {k: int(round(v)) for k, v in totals.items()}
+
+
+def budget(objects, textures=()):
+    """An asset's cost: triangles, draw calls and estimated texture memory in MiB (both estimates)."""
+    memory = texture_memory(textures)
+    return {"triangles": sum(triangle_count(o) for o in objects), "draw_calls": draw_calls(objects),
+            "texture_mib_uncompressed": round(memory["uncompressed"] / 2 ** 20, 3),
+            "texture_mib_compressed": round(memory["compressed"] / 2 ** 20, 3)}
+
+
+def budget_report(objects, textures=(), max_triangles=None, max_draw_calls=None, max_texture_mib=None):
+    """{check: [issues]} against the budgets given (None skips one), read by passed(). The texture budget is
+    checked against the compressed estimate, which is what ships."""
+    cost = budget(objects, textures)
+    report = {}
+    for key, limit, actual, unit in (("triangles", max_triangles, cost["triangles"], "triangles"),
+                                     ("draw_calls", max_draw_calls, cost["draw_calls"], "draw calls"),
+                                     ("texture_memory", max_texture_mib, cost["texture_mib_compressed"],
+                                      "MiB of compressed texture (estimated)")):
+        if limit is not None:
+            report[key] = [f"{actual:g} {unit}, over the budget of {limit:g}"] if actual > limit else []
+    return report

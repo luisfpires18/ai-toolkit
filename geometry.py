@@ -100,8 +100,12 @@ def smooth_by_angle(obj, angle=30.0):
     obj.data.set_sharp_from_angle(angle=math.radians(angle))
 
 
-def triangulate(obj):
+def triangulate(obj, quad_method="SHORTEST_DIAGONAL", ngon_method="BEAUTY"):
     """Turn the mesh into triangles, keeping its corner normals.
+
+    quad_method (BEAUTY, FIXED, FIXED_ALTERNATE, SHORTEST_DIAGONAL, LONGEST_DIAGONAL) and ngon_method (BEAUTY,
+    CLIP) are the Triangulate modifier's; the defaults are the modifier's own, which every asset so far used, so
+    their fingerprints stay as they are. BEAUTY avoids long thin triangles on uneven quads.
 
     Engines triangulate anyway (Unity drops concave polygons it cannot split), and Blender's FBX exporter
     triangulates by recomputing normals, which discards baked custom normals such as a Weighted Normal result.
@@ -109,6 +113,7 @@ def triangulate(obj):
     """
     mod = obj.modifiers.new("Triangulate", "TRIANGULATE")
     mod.keep_custom_normals = True
+    mod.quad_method, mod.ngon_method = quad_method, ngon_method
     apply_modifiers(obj)
 
 
@@ -307,3 +312,10 @@ def shells(obj):
     from . import validate
 
     return validate.shell_count(obj)
+
+
+def batch(objects, name, collection=None):
+    """One mesh joined from copies of objects, modifiers and transforms applied, not triangulated. Objects that
+    share a material share one slot, so an engine draws the result in one call per material instead of one per
+    object and material (validate.draw_calls). The originals stay as they are."""
+    return export_copy(objects, name, collection, triangles=False)

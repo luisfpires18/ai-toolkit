@@ -19,8 +19,8 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | `anim.py` | `clip` (keyed clip on its own NLA track), `clips`, `solo`, `pose_at`, `deformed`, `frames`, `fcurves`, `bone_path` |
 | `lod.py` | `lod_chain` (collapse-decimated `<base>_LOD<n>` copies), `deviation`, `normal_deviation`, `screen_heights` |
 | `export.py` | `fbx` with `FBX_SETTINGS`; `fbx_rig` with `FBX_RIG_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
-| `manifest.py` | `build` (optional `rig`, `lods`), `rig_entry`, `lod_entry`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
-| `validate.py` | `asset_report` / `passed`; `bone_issues`, `skin_issues`, `clip_issues`, `fbx_rig_issues`, `rig_report`; `lod_issues`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
+| `manifest.py` | `build` (optional `rig`, `lods`, `budget`), `rig_entry`, `lod_entry`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
+| `validate.py` | `asset_report` / `passed`; `bone_issues`, `skin_issues`, `clip_issues`, `fbx_rig_issues`, `rig_report`; `lod_issues`; `triangle_quality_issues`, `draw_calls`, `texture_memory`, `budget`, `budget_report`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
 Conventions: metres, +Z up, the asset's front faces -Y. `FBX_SETTINGS` is the export call woo-runeforge and woo-rts already use (`FBX_SCALE_ALL`, forward `-Z`, up `Y`, baked space transform, face smoothing, `STRIP` paths), plus triangulation on export.
 
@@ -218,6 +218,24 @@ manifest.build(..., lods=manifest.lod_entry(lods))   # triangles, deviation and 
 Each LOD is a copy of LOD0, collapse-decimated to its ratio of LOD0's triangles, with modifiers applied and triangulated; LOD0 is the mesh itself, unchanged except for its name. Collapse decimation keeps the UV layer, the material slots and the custom normals, and on the hammer, panel and bracket it stays closed, outward and reproducible, deviating 0.2 to 0.9 mm at a quarter of the triangles. Planar dissolve first was measured and left out: 15 % fewer triangles on the hammer for twice the deviation.
 
 `lod_issues` checks each LOD against LOD0: its name, `mesh_issues`, triangles at most 10 % above its ratio's target and fewer than the LOD before, the surface within `max_deviation` (both ways, vertices and face centres onto the nearest point of the other), normals within 20 degrees at the 95th percentile of face area, every material slot kept and still used, and every UV layer kept and clean. The normal bound is a percentile because the nearest face can be an inside one where parts overlap: on the hammer, 1 % of the area matches the handle inside the head. `screen_heights` gives Unity LOD Group heights (0.6, 0.3, 0.15, ...). Unreal and Godot do not read the `_LOD<n>` names; their presets are Phase 6.
+
+## Triangulation, batching and budgets
+
+```python
+geo.triangulate(mesh, quad_method="BEAUTY")          # defaults: SHORTEST_DIAGONAL quads, BEAUTY n-gons
+validate.triangle_quality_issues(mesh, min_angle=1.0)
+row = geo.batch(props, "props_row")                  # 12 objects x 2 materials: 24 draw calls become 2
+validate.budget_report([mesh], textures, max_triangles=3000, max_draw_calls=3, max_texture_mib=8)
+manifest.build(..., budget=validate.budget([mesh], textures))
+```
+
+`triangulate` takes the Triangulate modifier's methods. The defaults are the modifier's own, which every asset so far was built with, so no fingerprint moves; `BEAUTY` avoids long thin triangles on uneven quads. `triangle_quality_issues` reports polygons that are not triangles and triangles with an angle under `min_angle`, which shade badly and cost rasterisation for no visible area.
+
+`batch` joins copies of objects (modifiers and transforms applied, not triangulated); objects sharing a material share a slot, so an engine draws the result once per material instead of once per object and material. `draw_calls` counts that cost. The test that measures it joins twelve two-material parts: 24 calls become 2 with the same triangles.
+
+`budget` states an asset's triangles, draw calls and texture memory; `budget_report` checks them against budgets in the shape `passed()` reads. Texture memory is an **estimate** with a full mip chain: RGBA8 uncompressed (4 bytes per pixel), and the block-compressed formats Unity picks on desktop (BC7 for colour at 1 byte, BC5 for normal maps at 1 byte, BC4 for roughness, metallic and AO at 0.5). The budget is checked against the compressed figure, which is what ships; the engine and platform decide the real format.
+
+**Material atlases are left out.** Measured first: the proof assets use one to three materials, so an atlas saves at most two draw calls per asset, while it needs every material rebaked into one sheet and lowers each part's texel density; Unity's SRP Batcher already makes switching materials that share a shader cheap. A game with many small props on separate materials can plan one with its own numbers.
 
 ## The manifest: what a build produced
 
