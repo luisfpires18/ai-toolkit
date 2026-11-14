@@ -2,7 +2,7 @@
 
 Shared Blender Python for building game assets in the Weapons of Order repositories: mesh construction, materials, studio renders, FBX export and technical validation. It runs in Blender's own Python (`bpy`) and needs no Blender MCP, no Claude, no network, no pip packages and no add-ons beyond the FBX add-on that ships enabled with Blender.
 
-**Tested with Blender 5.2.3 LTS** (Windows 11 locally; Linux in CI, `.github/workflows/blender-toolkit.yml`). The version is `TESTED_BLENDER` in `__init__.py`; importing the toolkit under another minor version prints a warning. Toolkit version: `__version__` (0.5.0).
+**Tested with Blender 5.2.3 LTS** (Windows 11 locally; Linux in CI, `.github/workflows/blender-toolkit.yml`). The version is `TESTED_BLENDER` in `__init__.py`; importing the toolkit under another minor version prints a warning. Toolkit version: `__version__` (0.6.0).
 
 ## Modules
 
@@ -360,6 +360,24 @@ The renders are the default 768 px output at 16 samples. A lamp was chosen becau
 
 The silhouette holds at every level. Up close, LOD2 shows what it gave up: the head's shading smears where its flat faces and bevels were merged, and the grip's wraps fade. That is what a LOD drawn at a quarter of the screen size should give up; whether it switches at the right distance is for an engine to show (Phase 6). Building this example also fixed `fbx_issues`: it looked up each material's model in a map that held one parent per material, so with several LODs sharing materials every model but the last reported none.
 
+## What has been verified in a real engine
+
+One local run of `engines/smoke.py` on 2026-11-14 (Windows 11), report in [engines/results/2026-11-14/](engines/results/2026-11-14/report.json): 93 checks, all passed, with **Unity 6000.5.7f1** (batch mode, URP 17.5.0 from the editor's built-in package), **Unreal Engine 5.8.4** (Python commandlet, `-nullrhi`) and **Godot 4.7.1** (headless).
+
+| Verified (data read back from the engine after import) | Unity | Unreal | Godot |
+|---|---|---|---|
+| File imported | FBX | FBX | GLB |
+| Axis mapping of the marker's four parts, and the front | (-x, z, -y), front +Z | (x, -y, z) cm, front +Y | (x, z, -y), front +Z |
+| Size in the engine's unit; identity transform | yes | yes (cm; static meshes have no transform) | yes |
+| Triangles and materials: marker, hammer LOD0, panel, lamp | yes | yes (lamp: materials only, it imports as a skeletal mesh) | yes |
+| Normals facing out (stored normal against triangle winding) | yes | yes (not for the skeletal lamp) | yes |
+| LOD Group from `_LOD<n>` names | yes, 3 levels | no (imports three static meshes; not expected) | no (not expected) |
+| Lamp skeleton and clips | 4 bones; `idle`, `reach` | 5 bones (the armature object becomes a root bone); `test_lampidle`, `test_lampreach` | 4 bones; `idle`, `reach` |
+| Panel texture importer settings from `ENGINE_IMPORT`, applied and read back | `textureType`, `sRGBTexture`, `alphaSource` | `CompressionSettings`, `SRGB`, `flip_green_channel` | `compress/mode`, `compress/normal_map`, `process/normal_map_invert_y` |
+| URP Lit material with the baked maps | `_BaseMap`, `_BumpMap`, `_MetallicGlossMap`, `_NORMALMAP` on | n/a | n/a |
+
+**Not verified in any engine:** how anything looks (the engines ran headless and rendered no pixels; in-engine screenshots are a deferred owner check on #11); whether LODs switch at sensible distances; animation playback, skinning deformation and retargeting in the engines (only bone counts and clip names); Unreal materials built from the textures, and Godot materials using them; packaged or runtime builds; other engine versions, other platforms (only Windows), and Linux CI (no engine there). Real GPU texture memory is not measured; `budget` is an estimate. No game repository was used.
+
 ## Visual approval is separate
 
 `validate` checks topology, transforms, bounds, materials, UVs, budgets and the FBX file. It cannot tell whether an asset looks right, reads at gameplay size or matches the art direction. Passing checks never make an asset production-quality. `reference_views` produces the same views with the same lighting every run so a person can compare iterations; approval of those renders is the owner's call and is recorded separately from the technical result. The hammer passes every check; visually it is a clean blockout with plausible materials, not a finished prop (flat-looking steel, faint leather grain).
@@ -376,24 +394,22 @@ The silhouette holds at every level. Up close, LOD2 shows what it gave up: the h
 | CPU Cycles studio renders: six named views, named detail views (with the baked material where the detail lives in the maps), and procedural-versus-baked comparison | Contact sheets; comparison against reference images |
 | Unity-style FBX export, checked by reading the file back | Engine presets for Unreal and Godot; glTF/GLB export |
 | Per-asset manifest and folder index, with the Unity importer settings each texture needs | A consumer that applies those settings, which belongs in a game repository |
-| Mesh, transform, bounds, material, PBR, UV, density, texture, normal-map, manifest, URP and FBX checks; fingerprint; provenance stamps | Engine import checks (Phase 6) |
+| Mesh, transform, bounds, material, PBR, UV, density, texture, normal-map, manifest, URP and FBX checks; fingerprint; provenance stamps | Checks inside a game's own import pipeline (Phase 7, not authorized) |
+| GLB export and its check; Unity, Unreal and Godot presets and name rules; engine manifests with axes and importer settings; a headless smoke run in Unity, Unreal and Godot | In-engine renders; engine runs in CI; other engine versions and platforms |
 | LOD chains with deviation, normal, material and UV checks; chosen triangulation and sliver checks; batching by material; triangle, draw-call and estimated texture-memory budgets | Material atlases (measured, not worth it here), impostors, engine LOD switching |
 | Skeletons from plain values with chains, mirroring and bone collections; binding with automatic or scripted weights; bone, skin and clip checks; keyed clips on NLA tracks; a rig FBX checked by reimporting it and comparing the deformed mesh frame by frame | Humanoid avatars, retargeting, IK, shape keys, root motion; an engine import of the rig (Phase 6) |
 | Boolean carving and edge finishing; recessed engraving and embossing, as a band or a panel; grooves along a path, square or with sloped walls for a normal map; repeating and mirroring; shells, interior faces, n-gons and self-intersection, opt-in per asset in `asset_report`; an engraving's width against the texel density | Sculpting, remeshing for detail, texture-space displacement; sloped walls for `engrave` |
 
-The plans this was built to are [PLAN-v0.2.md](PLAN-v0.2.md) and [PLAN-v0.3.md](PLAN-v0.3.md), each approved by the owner on 2026-11-13, and [PLAN-v0.4.md](PLAN-v0.4.md) and [PLAN-v0.5.md](PLAN-v0.5.md), approved by the owner's direction of 2026-11-14 with Codex ACCEPTED under the milestone-run rule.
+The plans this was built to are [PLAN-v0.2.md](PLAN-v0.2.md) and [PLAN-v0.3.md](PLAN-v0.3.md), each approved by the owner on 2026-11-13, and [PLAN-v0.4.md](PLAN-v0.4.md), [PLAN-v0.5.md](PLAN-v0.5.md) and [PLAN-v0.6.md](PLAN-v0.6.md), approved by the owner's direction of 2026-11-14 with Codex ACCEPTED under the milestone-run rule.
 
-The toolkit's overall sequence is the seven-phase roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11), which is separate from these version numbers. Phase 1 is v0.1.0, Phase 2 is v0.2.0, Phase 3, advanced geometry and engraving, is v0.3.0, Phase 4, rigging and animation, is v0.4.0, and Phase 5, optimization, is v0.5.0. Phase 6 follows in this repository. Adoption in a game repository is Phase 7, which the owner skipped, and it is not authorized.
+The toolkit's overall sequence is the seven-phase roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11), which is separate from these version numbers. Phase 1 is v0.1.0, Phase 2 is v0.2.0, Phase 3, advanced geometry and engraving, is v0.3.0, Phase 4, rigging and animation, is v0.4.0, Phase 5, optimization, is v0.5.0, and Phase 6, engine integration, is v0.6.0. Adoption in a game repository is Phase 7, which the owner skipped, and it is not authorized.
 
 ## Limitations and known gaps
 
 - Texture memory in `budget` is an estimate from the image size and Unity's default desktop formats; the real figure depends on the engine, the platform and the importer settings.
-- Only Unity reads the `_LOD<n>` names as an LOD Group; Unreal and Godot presets are Phase 6.
-- Rigs are checked by a Blender round trip only: `fbx_rig_issues` proves the FBX carries the skeleton, clips and deformation Blender wrote, not that Unity, Unreal or Godot imports them the same way. The rig preset keeps `bake_space_transform`, which Blender calls experimental for armatures; it round-trips in Blender, and an engine import is Phase 6.
-- The FBX stores each clip under its own name (`idle`); it is Blender's importer that prefixes the armature (`test_lamp_rig|idle`, from `import_fbx.py`). What each engine names the clips is unchecked until Phase 6.
 - An FBX still carries only each material's flat Principled values. Procedural detail reaches an engine through the baked maps, not through the mesh file, so an asset that is exported without baking looks flat in game.
 - `fbx_issues` compares corner normals within 5 degrees, not exactly: a triangulated export (what `export_copy` produces) round-trips to within 0.02 degrees, but a mesh left with quads or n-gons is triangulated by the exporter, which shifts normals a degree or two on non-planar polygons. The check still catches inverted normals, flat-versus-smooth mistakes and axis errors.
-- `fbx_issues` proves the file's axes, units, transforms, triangles, bounds, normals and materials, not how an engine shows them. Orientation in Unity was not checked in this phase: woo-rts reports Blender -Y arriving as Unity +Z, while woo-runeforge rotates every imported mesh 180 degrees in `ModelAxisFix`.
+- `fbx_issues` proves the file's axes, units, transforms, triangles, bounds, normals and materials. How engines import it is the engine smoke run's job (below); woo-rts and woo-runeforge's own conventions (woo-runeforge rotates every imported mesh 180 degrees in `ModelAxisFix`) are a matter for Phase 7, which is not authorized.
 - `mesh_issues` does not detect self-intersection; joined parts overlap by design. `self_intersection_issues` does, and `asset_report` runs it only when the build asks (`self_intersection=True`), since the hammer's head surrounds its handle and reports 178 crossing pairs that are meant. A check that runs out of its budget fails the report rather than passing it.
 - `asset_report` checks the mesh it is given. A bake reads the high poly too, so an asset with one checks that as well: the bracket's report has a `high` entry, added after a folded high poly passed every check on the low poly and baked as noise.
 - `feature_size_issues` judges widths the build states, `{name: metres}`, against the asset's texel density; it does not find features in the mesh. Four texels is advisory and promises nothing about legibility: whether an engraving reads at gameplay distance is judged on a render at gameplay size.
