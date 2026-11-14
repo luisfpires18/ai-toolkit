@@ -41,3 +41,25 @@ class Render(unittest.TestCase):
                 image = bpy.data.images.load(str(path))
                 self.assertEqual(tuple(image.size), (48, 32))
                 bpy.data.images.remove(image)
+
+    def test_detail_views_name_each_region_and_render_the_material_asked_for(self):
+        """An engraving lives in the baked material, so the close view has to be able to render with it."""
+        render.studio(samples=2, resolution=(32, 32))
+        iron = self.box.material_slots[0].material
+        red = mat.pbr("Red", (0.8, 0.02, 0.02))
+        region = {"corner": ((0.25, -0.2, 0.9), (0.35, -0.1, 1.0))}
+
+        def mean_red_lead(path):
+            image = bpy.data.images.load(str(path))
+            pixels = list(image.pixels)
+            bpy.data.images.remove(image)
+            return sum(pixels[i] - pixels[i + 1] for i in range(0, len(pixels), 4)) / (len(pixels) / 4)
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            own = render.detail_views([self.box], tmp, "box", region)
+            painted = render.detail_views([self.box], tmp, "box_red", region, material=red)
+            self.assertEqual({k: [p.name for p in v] for k, v in own.items()},
+                             {"corner": ["box_corner_three_quarter.png"]})
+            self.assertEqual([p.name for p in painted["corner"]], ["box_red_corner_three_quarter.png"])
+            self.assertGreater(mean_red_lead(painted["corner"][0]), mean_red_lead(own["corner"][0]) + 0.05)
+        self.assertEqual([slot.material for slot in self.box.material_slots], [iron])  # its own put back

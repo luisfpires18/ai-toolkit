@@ -137,6 +137,40 @@ def render(path):
     return path
 
 
+def detail_views(objects, out_dir, name, regions, views=("three_quarter",), material=None):
+    """Close views of named parts of an asset, so the same crop comes back every run.
+
+    `regions` maps a name to the world box (lo, hi) to frame, which is what makes the view repeatable: a crop
+    chosen by eye drifts between runs, and an engraving has to be looked at the size it will be seen. Returns
+    {region: [paths]}, which the manifest records alongside the reference views.
+
+    `material` renders the objects with it in place of their own, and puts theirs back afterwards. An engraving
+    cut only into the high poly is in the baked maps and nowhere on the low poly, so a close view of it has to be
+    rendered with `bake.baked_material`; with the low poly's own material there is nothing there to see.
+    """
+    camera = bpy.context.scene.camera
+    own = {obj.name: [slot.material for slot in obj.material_slots] for obj in objects}
+    out = {}
+    try:
+        if material is not None:
+            for obj in objects:
+                obj.data.materials.clear()
+                obj.data.materials.append(material)
+        for region, (lo, hi) in regions.items():
+            paths = []
+            for view in views:
+                frame(camera, lo, hi, view, margin=1.0)
+                paths.append(render(Path(out_dir) / f"{name}_{region}_{view}.png"))
+            out[region] = paths
+    finally:
+        if material is not None:
+            for obj in objects:
+                obj.data.materials.clear()
+                for kept in own[obj.name]:
+                    obj.data.materials.append(kept)
+    return out
+
+
 def comparison_views(obj, out_dir, name, baked_material, views=("three_quarter",), detail=None,
                      detail_view="three_quarter"):
     """Render the same views twice, with the object's own materials and with one driven by its baked maps.

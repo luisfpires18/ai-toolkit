@@ -4,7 +4,7 @@ from pathlib import Path
 
 import bpy
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 TESTED_BLENDER = (5, 2, 3)  # update with README.md after the tests pass on a new version
 
 if bpy.app.version[:2] != TESTED_BLENDER[:2]:

@@ -2,7 +2,7 @@
 
 Shared Blender Python for building game assets in the Weapons of Order repositories: mesh construction, materials, studio renders, FBX export and technical validation. It runs in Blender's own Python (`bpy`) and needs no Blender MCP, no Claude, no network, no pip packages and no add-ons beyond the FBX add-on that ships enabled with Blender.
 
-**Tested with Blender 5.2.3 LTS** (Windows 11 locally; Linux in CI, `.github/workflows/blender-toolkit.yml`). The version is `TESTED_BLENDER` in `__init__.py`; importing the toolkit under another minor version prints a warning. Toolkit version: `__version__` (0.2.0).
+**Tested with Blender 5.2.3 LTS** (Windows 11 locally; Linux in CI, `.github/workflows/blender-toolkit.yml`). The version is `TESTED_BLENDER` in `__init__.py`; importing the toolkit under another minor version prints a warning. Toolkit version: `__version__` (0.3.0).
 
 ## Modules
 
@@ -13,11 +13,11 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | `carve.py` | `difference`, `union`, `intersect` with the solver chosen from the geometry and the result checked; `finish_edges` for the edges a cut leaves; `engrave`, `emboss` and `engrave_profile` |
 | `uv.py` | `unwrap` (smart project, even island scale, pack), `pack`, `texel_density`, `set_texel_density`, `uv_bounds`; padding is in pixels at a stated texture size |
 | `materials.py` | `pbr` (one Principled BSDF), procedural `metal`, `leather`, `wood`; `METALS` (measured linear base colours), `hex_color` (sRGB hex to linear) |
-| `bake.py` | `bake_map` / `bake_maps` (base colour, normal, roughness, metallic, AO, emission, with high-to-low through a cage), `pack_metallic_smoothness` (Unity) and `pack_orm` (glTF), `baked_material`, `setup` |
-| `render.py` | `studio` (CPU Cycles, gradient studio world, three-light rig carried by the camera), `frame`, `render`, `reference_views`; `VIEWS`: front, back, side, top, three_quarter, isometric, plus a detail view of any box |
+| `bake.py` | `bake_map` / `bake_maps` (base colour, normal, roughness, metallic, AO, emission, with high-to-low through Blender's automatic cage or straight along each face's normal), `pack_metallic_smoothness` (Unity) and `pack_orm` (glTF), `baked_material`, `setup` |
+| `render.py` | `studio` (CPU Cycles, gradient studio world, three-light rig carried by the camera), `frame`, `render`, `reference_views`, `comparison_views`, `detail_views` (named world boxes, optionally with another material such as the baked one); `VIEWS`: front, back, side, top, three_quarter, isometric |
 | `export.py` | `fbx` with `FBX_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
 | `manifest.py` | `build`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
-| `validate.py` | `asset_report` / `passed`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
+| `validate.py` | `asset_report` / `passed`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
 Conventions: metres, +Z up, the asset's front faces -Y. `FBX_SETTINGS` is the export call woo-runeforge and woo-rts already use (`FBX_SCALE_ALL`, forward `-Z`, up `Y`, baked space transform, face smoothing, `STRIP` paths), plus triangulation on export.
 
@@ -118,6 +118,8 @@ Three things about Blender's baking are worth knowing, because each one silently
 - **The bake needs an image target that is both active and selected** in every material, or it cancels, reports one `Info:` line and leaves a black image. `bake_map` checks the result and raises instead.
 - **Geometry sitting where the target sits occludes it**, which turns AO black and poisons cage rays. The target is isolated for the bake and the scene put back afterwards.
 
+How the rays are cast decides what a high-to-low bake records, and the default suits a rounded low poly that the high poly wraps round. `cage=True` casts from Blender's automatic cage, the low poly ballooned out by `cage_extrusion` along its smoothed vertex normals; Blender ignores `max_ray_distance` then. A flat-shaded hard-surface low poly whose high poly is a copy of it with shallow detail cut in wants `cage=False`: each ray goes straight in along its own face's normal, from `cage_extrusion` off the surface, for at most `max_ray_distance`. Measured on the bracket, the automatic cage tilted rays a median 17 degrees across its long triangles and moved its groove by up to 2 mm in the map, and a 3 mm start put ray origins inside the ribs where they bridge the slot. A detail cut inwards never stands outside the low poly, so the start only needs to clear rounding (the bracket uses 0.01 mm), and the reach only the detail's depth. The check that settled it is worth repeating on any new asset: bake the low poly onto an untouched copy of itself, which must come out flat. Anything the map records then is the bake's own error.
+
 Maps are 8-bit PNG, the format the games already use. Base colour and emission are written sRGB, display-encoded, which is what an engine expects and what Unity's sRGB import flag undoes; every other map is linear data and must be imported with sRGB off. Bakes run on CPU Cycles with a fixed seed and no denoising, so a rerun gives the same image.
 
 `validate.texture_issues` checks a texture file is square, a power of two, the size expected, inside 0..1 and not one flat colour. `validate.normal_map_issues` checks unit-length vectors pointing out of the surface, and, **given a reference fixture, the direction of the green channel**: that cannot be judged from an arbitrary map, since both the OpenGL and the DirectX convention look plausible and average near (0.5, 0.5, 1). The fixture is `tests/fixtures/dome_normal_opengl.png`, a dome baked by this toolkit, regenerated by `tests/fixtures/make_normal_fixture.py`; a test holds the committed file to a fresh bake so it cannot drift.
@@ -131,7 +133,7 @@ carve.finish_edges(plate, 0.001, segments=2)           # chamfer the edges the c
 
 Everything in `geometry` adds material; `carve` takes it away. A boolean is the easiest operation in Blender to get a plausible-looking wrong answer from, so this module refuses to hand one back unchecked:
 
-- **The solver is chosen from the geometry.** `MANIFOLD` is fast — 0.03 s against `EXACT`'s 0.36 s on the same cut — but on a mesh that is not closed it destroyed one silently: a plate with a face deleted came back as 5 polygons instead of 31, with no error. So `solver="auto"` uses it only when the target **and every cutter** are closed, `EXACT` otherwise, and `MANIFOLD` asked for by name on anything else raises. The solver that made a mesh is recorded on it as `woo_solver`.
+- **The solver is chosen from the geometry.** `MANIFOLD` is fast (0.03 s against `EXACT`'s 0.36 s on the same cut), but on a mesh that is not closed it destroyed one silently: a plate with a face deleted came back as 5 polygons instead of 31, with no error. So `solver="auto"` uses it only when the target **and every cutter** are closed, `EXACT` otherwise, and `MANIFOLD` asked for by name on anything else raises. The solver that made a mesh is recorded on it as `woo_solver`.
 - **The result is checked**, through `mesh_issues`, `interior_face_issues` and optionally `shell_issues`, because valid operands can still produce interior faces or split a part in two.
 - **The operation has to have done something, in the way that operation means.** A cutter that misses hands back the original mesh, which passes every other check because it was never broken. What counts as right depends on how the operands sit, so each case is judged on its own terms: a difference must remove volume, a union of separate solids must add it, an intersection whose operand *contains* the target is correct precisely because nothing changed, a union with a contained solid likewise, and operands that never touch are named as a caller's mistake rather than waved through.
 
@@ -145,17 +147,20 @@ Everything in `geometry` adds material; `carve` takes it away. A boolean is the 
 carve.engrave(high, faces=lambda f: f.normal.z > 0.9, width=0.004, depth=0.0012, border=0.02)  # a groove
 carve.engrave(high, faces=lambda f: f.normal.z > 0.9, depth=0.0012, border=0.02)               # a panel
 carve.engrave_profile(plate, [(-0.06, 0), (0, 0.03), (0.06, 0)], width=0.004, depth=0.002)  # a groove
+carve.engrave_profile(high, loop, width=0.005, depth=0.0012, surface=0.014, floor=0.001)       # for a map
 ```
 
-`engrave` sinks a recess on the faces you choose and `emboss` raises the same shape, both along each face's own normal, so a curved surface works as well as a flat one. A `width` makes a band following the face, which is a border groove; without one, everything inside the border sinks, which is a panel. `faces` takes indices, a predicate, or None for every face; a border needs an edge to inset from, so asking for one on every face of a closed solid is refused rather than fudged, and so is a band too wide for its face, which would fold the face back on itself and turn the recess into a bump.
+`engrave` sinks a recess on the faces you choose and `emboss` raises the same shape, both along each face's own normal, so a curved surface works as well as a flat one. A `width` makes a band of that width starting `border` in from the faces' edge, which is a border groove; without one, everything inside the border sinks, which is a panel. `faces` takes indices, a predicate, or None for every face; a border needs an edge to inset from, so asking for one on every face of a closed solid is refused rather than fudged.
 
-Two notes from building it. The recess comes from the inset operator's own depth, not from moving the inset face's vertices, which are shared with the ring around them and drag the whole surface along. And it is the **band** that is sunk, not the middle that is sunk and levelled again: the levelling step is relative to geometry that has already moved and pushes the middle past the surface it came from.
+**A border insets from every edge of the faces, the rims of holes included.** On a plate face with bores, a slot and the feet of ribs in it, a 16 mm border runs in from each of those as well as from the outer edge, and where they meet it folds the face over itself. `engrave` refuses a border or a band that folds any face back, and leaves the mesh untouched. For a groove that must ignore what is inside a face, use `engrave_profile` along a path of your own.
 
-**A groove along a path of your own is `engrave_profile`**, which cuts the points it is given as a boolean and inherits the solver rules and result checks from `difference`. Each segment is built from its own corners, so the groove lies in whichever of `XY`, `XZ` or `YZ` was asked for.
+Two notes from building it. The recess comes from the inset operator's own depth, not from moving the inset face's vertices, which are shared with the ring around them and drag the whole surface along. And it is the **band** that is sunk, not the middle that is sunk and levelled again: the levelling step is relative to geometry that has already moved and pushes the middle past the surface it came from. Phase 3 step 3 fixed where both land. Blender's inset returns the new ring, not the faces inside it, and step 2 had taken the ring for the inside: its panel sank the rim instead, and its band came out 12 mm wide and 4 mm in where 4 mm wide and 20 mm in was asked. The tests now measure where each part ends up, not only that some face reached the depth.
+
+**A groove along a path of your own is `engrave_profile`**, which cuts the points it is given as a boolean and inherits the solver rules and result checks from `difference`. The path becomes one solid swept along it, mitred where two segments meet and capped square at an open end, and a path that ends where it starts comes out as one ring. It is built from its own corners, so the groove lies in whichever of `XY`, `XZ` or `YZ` was asked for. `surface` cuts down from a level below the top, such as a plate's own face under the ribs standing on it; the cutter reaches `depth` above that level too, so keep the path clear of anything standing on the face.
 
 **No fonts.** A typeface is a licensed third-party asset, so nothing here engraves text. A game that wants lettering supplies its own font, in its own repository.
 
-A recess of a millimetre or two is usually meant for a normal map rather than for the shipped mesh. Engrave the high poly, leave the low poly flat, and let `bake.bake_maps(low, high=high)` carry it over; a test holds exactly that, with the low poly still six faces afterwards.
+A recess of a millimetre or two is usually meant for a normal map rather than for the shipped mesh: cut it into a copy of the low poly, leave the low poly flat, and let `bake.bake_maps(low, high=high)` carry it over. **The map only carries sloped walls.** A square groove's floor faces the same way as the surface around it, and its walls are edge-on to rays that come straight in, so a tangent-space normal map records nothing of it: not one texel, measured on the bracket and held by a test. `engrave_profile(..., floor=...)` makes the floor narrower than the opening, and those sloped walls are what the map carries. `engrave` makes square walls only, so a recess from it is for the mesh itself, not for a map.
 
 For repeated and mirrored parts:
 
@@ -213,6 +218,34 @@ Same mesh, same camera, same lighting. The rivets on the right are in the normal
 
 ![normal map](examples/renders/test_panel_normal.png)
 
+`examples/bracket.py` is the v0.3 proof: a neutral mounting bracket, carved, whose border groove exists only in its normal map.
+
+```bash
+bash scripts/blender.sh toolkit/blender/examples/bracket.py
+```
+
+- A plate of 0.240 Ã— 0.160 Ã— 0.014 m with two bores and a slot cut by `carve.difference`, its edges finished at 0.6 mm by `finish_edges`, and four ribs from `geometry.repeat` joined to it by `carve.union`: one closed solid of 1,024 triangles. Its report turns on the checks a carved solid needs, `shells=1` and `self_intersection=True`, checks the high poly as well, and holds the groove to the advisory four texels: 5 mm is 5.1 texels at 1024 per metre. A smaller run either states a lower `--min-texels` or is told the texture size that would carry the groove.
+- The high poly is a copy of that mesh with a groove cut along a rectangle on the plate's own face, 16 mm in, 5 mm wide and 1.2 mm deep, with walls sloping to a 1 mm floor (`engrave_profile(..., surface=..., floor=...)`). A copy, not a second build: two meshes carved by the same steps are not the same mesh, and a bake records every difference. A test holds it vertex by vertex: every vertex of the low poly is still there, and every vertex the high poly adds is in the groove.
+- Baked with straight rays from 0.01 mm off the surface (`RAYS`). The check behind that choice is a test: the low poly baked onto an untouched copy of itself comes out flat, with no tilted texel, where the automatic cage at 3 mm tilts 799 at 256 px.
+- The groove's close view is rendered twice from one camera, with the low poly's own material and with the baked one. Only the second can show it.
+
+| Procedural materials | Driven by the baked maps |
+|---|---|
+| ![procedural](examples/renders/test_bracket_three_quarter.png) | ![baked](examples/renders/test_bracket_baked_three_quarter.png) |
+| ![groove close view, own material](examples/renders/test_bracket_groove_three_quarter.png) | ![groove close view, baked](examples/renders/test_bracket_baked_groove_three_quarter.png) |
+
+The four renders are the default 1024 px output scaled to 512 px for the repository, like the others in that folder; the normal map below is the exact 1024 px file, since scaling a normal map blends its vectors. It shows the groove's two sloped walls on each side, and nothing else.
+
+![normal map](examples/renders/test_bracket_normal.png)
+
+The first bakes of this asset were noise while every technical check passed. Each cause was found by looking at the renders and then measured:
+
+1. The groove was engraved with `carve.engrave` and a 16 mm border, which insets from every edge of the faces: on the plate, the rims of the bores, the slot and the ribs' feet as well as the outer edge. It folded the face over itself, and the high poly crossed itself in 3,101 triangle pairs with vertices thrown 6 m away. An earlier attempt on the 12 mm rib tops had folded the same way. `engrave` now refuses a border that folds, and the report checks the high poly.
+2. Blender's automatic cage blends normals across hard edges and then across the plate's long triangles. It tilted the rays a median 17 degrees and moved each texel's sample by up to 2.9 mm.
+3. A 3 mm ray start along the face normals put ray origins inside the ribs where they bridge the slot's 22.5-degree bevel, so those rays hit the wrong surface.
+
+With those fixed the map came out flat and the groove invisible, which was the last finding: a square groove gives a normal map nothing to record, so its walls now slope.
+
 ## Visual approval is separate
 
 `validate` checks topology, transforms, bounds, materials, UVs, budgets and the FBX file. It cannot tell whether an asset looks right, reads at gameplay size or matches the art direction. Passing checks never make an asset production-quality. `reference_views` produces the same views with the same lighting every run so a person can compare iterations; approval of those renders is the owner's call and is recorded separately from the technical result. The hammer passes every check; visually it is a clean blockout with plausible materials, not a finished prop (flat-looking steel, faint leather grain).
@@ -221,27 +254,32 @@ Same mesh, same camera, same lighting. The rivets on the right are in the normal
 
 | Today | Planned (not implemented) |
 |---|---|
-| Loft, lathe, box and raw-mesh construction; live bevel and weighted normals; smoothing by angle | Booleans, mirror and array helpers |
+| Loft, lathe, box and raw-mesh construction; live bevel and weighted normals; smoothing by angle | Curves and splines as a construction source |
 | Procedural metal, leather, wood and generic Principled materials | Hand-authored texture input; material libraries |
 | Baking base colour, normal, roughness, metallic, AO and emission, with high-to-low transfer through a cage | Baking from an image-textured material; displacement and curvature maps |
 | UV unwrap with padding in pixels and an advisory texel density per asset | Hand-placed seams, UDIM, atlasing several assets into one sheet |
 | Unity `_MetallicGlossMap` and glTF ORM channel packing | Texture compression and mip control |
-| CPU Cycles studio renders: six named views, a detail view, and procedural-versus-baked comparison | Contact sheets; comparison against reference images |
+| CPU Cycles studio renders: six named views, named detail views (with the baked material where the detail lives in the maps), and procedural-versus-baked comparison | Contact sheets; comparison against reference images |
 | Unity-style FBX export, checked by reading the file back | Engine presets for Unreal and Godot; glTF/GLB export |
 | Per-asset manifest and folder index, with the Unity importer settings each texture needs | A consumer that applies those settings, which belongs in a game repository |
 | Mesh, transform, bounds, material, PBR, UV, density, texture, normal-map, manifest, URP and FBX checks; fingerprint; provenance stamps | Rigging, LODs and animation (Phases 4 and 5) |
-| Boolean carving and edge finishing; recessed engraving and embossing, as a band or a panel; grooves along a path; repeating and mirroring; shells, interior faces, n-gons and self-intersection | Sculpting, remeshing for detail, texture-space displacement |
+| Boolean carving and edge finishing; recessed engraving and embossing, as a band or a panel; grooves along a path, square or with sloped walls for a normal map; repeating and mirroring; shells, interior faces, n-gons and self-intersection, opt-in per asset in `asset_report`; an engraving's width against the texel density | Sculpting, remeshing for detail, texture-space displacement; sloped walls for `engrave` |
 
-The plan this was built to is [PLAN-v0.2.md](PLAN-v0.2.md), approved by the owner on 2026-11-13.
+The plans this was built to are [PLAN-v0.2.md](PLAN-v0.2.md) and [PLAN-v0.3.md](PLAN-v0.3.md), each approved by the owner on 2026-11-13.
 
-The toolkit's overall sequence is the seven-phase roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11), which is separate from these version numbers. Phase 1 is v0.1.0 and Phase 2 is v0.2.0, both complete. Phase 3, advanced geometry and engraving, is approved and planned in [PLAN-v0.3.md](PLAN-v0.3.md): its carving and edge finishing are merged, its engraving and modular geometry are in review, and its validation, proof asset and the 0.3.0 release remain. Adoption in a game repository is Phase 7 and is not authorized.
+The toolkit's overall sequence is the seven-phase roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11), which is separate from these version numbers. Phase 1 is v0.1.0, Phase 2 is v0.2.0 and Phase 3, advanced geometry and engraving, is v0.3.0. Phases 4 to 6 need their own approved plans. Adoption in a game repository is Phase 7 and is not authorized.
 
 ## Limitations and known gaps
 
 - An FBX still carries only each material's flat Principled values. Procedural detail reaches an engine through the baked maps, not through the mesh file, so an asset that is exported without baking looks flat in game.
 - `fbx_issues` compares corner normals within 5 degrees, not exactly: a triangulated export (what `export_copy` produces) round-trips to within 0.02 degrees, but a mesh left with quads or n-gons is triangulated by the exporter, which shifts normals a degree or two on non-planar polygons. The check still catches inverted normals, flat-versus-smooth mistakes and axis errors.
 - `fbx_issues` proves the file's axes, units, transforms, triangles, bounds, normals and materials, not how an engine shows them. Orientation in Unity was not checked in this phase: woo-rts reports Blender -Y arriving as Unity +Z, while woo-runeforge rotates every imported mesh 180 degrees in `ModelAxisFix`.
-- `mesh_issues` does not detect self-intersection; joined parts overlap by design.
+- `mesh_issues` does not detect self-intersection; joined parts overlap by design. `self_intersection_issues` does, and `asset_report` runs it only when the build asks (`self_intersection=True`), since the hammer's head surrounds its handle and reports 178 crossing pairs that are meant. A check that runs out of its budget fails the report rather than passing it.
+- `asset_report` checks the mesh it is given. A bake reads the high poly too, so an asset with one checks that as well: the bracket's report has a `high` entry, added after a folded high poly passed every check on the low poly and baked as noise.
+- `feature_size_issues` judges widths the build states, `{name: metres}`, against the asset's texel density; it does not find features in the mesh. Four texels is advisory and promises nothing about legibility: whether an engraving reads at gameplay distance is judged on a render at gameplay size.
+- `engrave` makes square walls, which a normal map cannot carry; a groove meant for a map goes through `engrave_profile` with a `floor`. Neither makes rounded or bevelled groove edges.
+- Bake ray settings are per asset. The default automatic cage suits a rounded low poly; a flat-shaded low poly with shallow detail cut into its copy wants `cage=False` and a start just off the surface, as the bracket uses. Nothing picks them for you. Bake the low poly onto an untouched copy of itself, which must come out flat, before trusting a new asset's settings.
+- `render.comparison_views`' difference measures everything the bake adds, wanted detail included. It is not a quality score: the bracket's rose from 0.00023 to 0.00059 mean when its groove became visible, because the procedural render has no groove.
 - `pbr_issues` reads the Principled node's own values, not image textures.
 - `uv.unwrap` is Smart UV Project with even island scale and packing: no hand-placed seams, no UDIM, no atlasing.
 - Maps are 8-bit PNG; `image.save()` ignores `color_depth = "16"`, so a normal map can band on a smooth curve. The games use 8-bit today.

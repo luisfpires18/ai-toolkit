@@ -126,12 +126,19 @@ def _bake(kind, low, high, selected_to_active, **options):
 
 
 def bake_map(low, kind, out_dir, name=None, high=None, size=1024, samples=16,
-             cage_extrusion=CAGE_EXTRUSION, max_ray_distance=MAX_RAY_DISTANCE):
+             cage_extrusion=CAGE_EXTRUSION, max_ray_distance=MAX_RAY_DISTANCE, cage=True):
     """Bake one map of `low` and save it as <out_dir>/<name>_<kind>.png; returns the path.
 
     `kind` is a key of MAPS. `high` bakes that object's shading onto `low` through a cage, for every map and not
     only the normal one: a high poly carries its own materials and its own shape, so its roughness, metallic and
     occlusion belong on the low poly too.
+
+    `cage=True` casts the rays from Blender's automatic cage, `low` ballooned out along its smoothed vertex
+    normals, which suits a rounded low poly wrapped by a high poly; Blender ignores `max_ray_distance` then.
+    `cage=False` casts each ray straight in along its own face's normal, which suits a flat-shaded low poly whose
+    high poly is a copy of it with shallow detail cut in. There the smoothed normals are wrong: blended across a
+    hard edge and then across a long triangle, they tilted the bracket's rays a median 17 degrees and moved its
+    groove by up to 2 mm in the map.
     """
     if kind not in MAPS:
         raise ValueError(f"unknown map {kind!r}; known maps are {', '.join(sorted(MAPS))}")
@@ -149,7 +156,7 @@ def bake_map(low, kind, out_dir, name=None, high=None, size=1024, samples=16,
     # With a high poly every map is baked from it onto the low poly's UVs, through a cage. Without one, the low
     # poly bakes its own shading.
     transfer = high is not None
-    cage = dict(use_cage=True, cage_extrusion=cage_extrusion, max_ray_distance=max_ray_distance) if transfer else {}
+    rays = dict(use_cage=cage, cage_extrusion=cage_extrusion, max_ray_distance=max_ray_distance) if transfer else {}
     try:
         if "input" in recipe:
             routes = [route for material in _materials(low)
@@ -157,10 +164,10 @@ def bake_map(low, kind, out_dir, name=None, high=None, size=1024, samples=16,
             if transfer:
                 routes += [route for material in _materials(high)
                            if (route := _emission_route(material, recipe["input"])) is not None]
-            _bake("EMIT", low, high, transfer, **cage)
+            _bake("EMIT", low, high, transfer, **rays)
         else:
             space = {"normal_space": "TANGENT"} if recipe["type"] == "NORMAL" else {}
-            _bake(recipe["type"], low, high, transfer, **cage, **space)
+            _bake(recipe["type"], low, high, transfer, **rays, **space)
     finally:
         _restore(routes)
         for material, node in nodes:
