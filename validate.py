@@ -6,6 +6,7 @@ applied). Passing says nothing about how an asset looks: visual approval is a se
 import hashlib
 import math
 import re
+import struct
 from pathlib import Path
 
 import bmesh
@@ -558,6 +559,8 @@ def manifest_issues(path):
         issues += _lod_entry_issues(data["lods"])
     if "budget" in data:
         issues += _budget_entry_issues(data["budget"])
+    if "engines" in data:
+        issues += _engine_entry_issues(data["engines"], path.parent)
     return issues
 
 
@@ -1562,3 +1565,187 @@ def budget_report(objects, textures=(), max_triangles=None, max_draw_calls=None,
         if limit is not None:
             report[key] = [f"{actual:g} {unit}, over the budget of {limit:g}"] if actual > limit else []
     return report
+
+
+def _read_glb(path):
+    """(json, binary chunk) of a GLB file."""
+    import json
+    import struct
+
+    raw = Path(path).read_bytes()
+    if len(raw) < 20:
+        raise ValueError(f"{Path(path).name} is not a glTF 2.0 binary")
+    magic, version, _length = struct.unpack_from("<4sII", raw, 0)
+    if magic != b"glTF" or version != 2:
+        raise ValueError(f"{Path(path).name} is not a glTF 2.0 binary")
+    size, _kind = struct.unpack_from("<I4s", raw, 12)
+    data = json.loads(raw[20:20 + size])
+    binary = b""
+    offset = 20 + size
+    if offset + 8 <= len(raw):
+        bsize, bkind = struct.unpack_from("<I4s", raw, offset)
+        if bkind == b"BIN\x00":
+            binary = raw[offset + 8:offset + 8 + bsize]
+    return data, binary
+
+
+def _accessor(data, binary, index):
+    """An accessor's values: a list of tuples, or of numbers for scalars."""
+    import struct
+
+    acc = data["accessors"][index]
+    view = data["bufferViews"][acc["bufferView"]]
+    width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[acc["type"]]
+    code, size = {5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}[acc["componentType"]]
+    stride = view.get("byteStride") or size * width
+    start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    values = [struct.unpack_from(f"<{width}{code}", binary, start + i * stride) for i in range(acc["count"])]
+    return [v[0] for v in values] if width == 1 else values
+
+
+def _triangles_per_material(obj):
+    mesh = _mesh(obj)
+    try:
+        mesh.calc_loop_triangles()
+        counts = {}
+        for tri in mesh.loop_triangles:
+            slot = obj.material_slots[tri.material_index].material \
+                if tri.material_index < len(obj.material_slots) else None
+            key = slot.name if slot else None
+            counts[key] = counts.get(key, 0) + 1
+        return counts, bool(mesh.uv_layers)
+    finally:
+        obj.evaluated_get(_depsgraph()).to_mesh_clear()
+
+
+def gltf_issues(path, obj, tolerance=1e-4):
+    """Read a GLB back (no import) and compare it with obj: glTF 2.0; a mesh node named like obj with an identity
+    transform; the same triangles per material; bounds equal to Blender's under (x, y, z) -> (x, z, -y); NORMAL on
+    every primitive, unit length and facing the way each triangle winds; TEXCOORD_0 when obj has UVs."""
+    try:
+        data, binary = _read_glb(path)
+    except (OSError, ValueError) as error:
+        return [str(error)]
+    try:
+        return _gltf_issues(data, binary, obj, tolerance)
+    except (KeyError, IndexError, TypeError, struct.error) as error:
+        return [f"{Path(path).name} is malformed: {error!r}"]
+
+
+def _gltf_issues(data, binary, obj, tolerance):
+    node = next((n for n in data.get("nodes", []) if n.get("name") == obj.name and "mesh" in n), None)
+    if node is None:
+        return [f"no mesh node named {obj.name}"]
+    issues = []
+    identity = {"translation": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}
+    moved = [k for k, v in identity.items() if k in node and any(abs(a - b) > 1e-6 for a, b in zip(node[k], v))]
+    if "matrix" in node or moved:
+        issues.append(f"node {obj.name} has a transform ({', '.join(moved) or 'matrix'}), expected identity")
+    want, has_uv = _triangles_per_material(obj)
+    materials = [m.get("name") for m in data.get("materials", [])]
+    got, points, flipped, bad_length = {}, [], 0, 0
+    for prim in data["meshes"][node["mesh"]]["primitives"]:
+        attributes = prim.get("attributes", {})
+        name = materials[prim["material"]] if "material" in prim else None
+        positions = _accessor(data, binary, attributes["POSITION"])
+        indices = _accessor(data, binary, prim["indices"]) if "indices" in prim else list(range(len(positions)))
+        if indices and max(indices) >= len(positions):
+            issues.append(f"the {name} primitive indexes past its {len(positions)} vertices")
+            continue
+        got[name] = got.get(name, 0) + len(indices) // 3
+        points += positions
+        if "NORMAL" not in attributes:
+            issues.append(f"the {name} primitive has no NORMAL")
+        else:
+            normals = [Vector(n) for n in _accessor(data, binary, attributes["NORMAL"])]
+            bad_length += sum(abs(n.length - 1.0) > 1e-3 for n in normals)
+            for i in range(0, len(indices) - 2, 3):
+                corner = indices[i:i + 3]
+                a, b, c = (Vector(positions[k]) for k in corner)
+                face = (b - a).cross(c - a)
+                if face.length > 1e-12 and face.dot(normals[corner[0]] + normals[corner[1]] + normals[corner[2]]) < 0:
+                    flipped += 1
+        if has_uv and "TEXCOORD_0" not in attributes:
+            issues.append(f"the {name} primitive has no TEXCOORD_0")
+    if got != want:
+        issues.append(f"triangles per material are {got} in the file, {want} in Blender")
+    if bad_length:
+        issues.append(f"{bad_length} normals are not unit length")
+    if flipped:
+        issues.append(f"{flipped} triangles have normals facing against their winding")
+    if points:
+        lo, hi = _local_bounds(obj)
+        want_box = [lo.x, lo.z, -hi.y, hi.x, hi.z, -lo.y]
+        got_box = [min(p[i] for p in points) for i in range(3)] + [max(p[i] for p in points) for i in range(3)]
+        if any(abs(a - b) > tolerance for a, b in zip(got_box, want_box)):
+            issues.append(f"bounds {[round(v, 5) for v in got_box]} in the file, expected "
+                          f"{[round(v, 5) for v in want_box]} (Blender x, z, -y; min then max)")
+    return issues
+
+
+UNREAL_BAD_CHARACTERS = set(" .,/\\:*?\"<>|'#%")
+GODOT_HINTS = ("-colonly", "-convcolonly", "-convcol", "-col", "-navmesh", "-noimp", "-occonly", "-occ", "-rigid",
+               "-vehicle", "-wheel")
+
+
+def unreal_issues(obj):
+    """Unreal import rules: object and material names without characters Unreal refuses or rewrites; a UV layer
+    (its lightmap generation needs one); every UCX_<name>_<nn> collision object closed and convex."""
+    issues = []
+    names = [obj.name] + [s.material.name for s in obj.material_slots if s.material]
+    bad = [n for n in names if set(n) & UNREAL_BAD_CHARACTERS]
+    if bad:
+        issues.append(f"names Unreal refuses or rewrites: {bad}")
+    if obj.type == "MESH" and not obj.data.uv_layers:
+        issues.append(f"{obj.name} has no UV layer")
+    for hull in [o for o in bpy.data.objects if o.name.startswith(f"UCX_{obj.name}_")]:
+        if hull.type != "MESH":
+            issues.append(f"{hull.name} is not a mesh")
+            continue
+        topology = mesh_issues(hull)
+        if topology:
+            issues.append(f"{hull.name} is not a closed mesh: {topology}")
+        bm = bmesh.new()
+        bm.from_object(hull, _depsgraph())
+        try:
+            bm.normal_update()
+            concave = any((v.co - f.calc_center_median()).dot(f.normal) > 1e-5 for f in bm.faces for v in bm.verts)
+        finally:
+            bm.free()
+        if concave:
+            issues.append(f"{hull.name} is not convex")
+    return issues
+
+
+def godot_issues(obj, allow=()):
+    """Godot import hints: an object or material name ending in -col, -noimp, -navmesh and the like makes Godot turn
+    the mesh into collision, a navmesh or nothing. Reported unless the hint is in allow."""
+    found = []
+    for n in [obj.name] + [s.material.name for s in obj.material_slots if s.material]:
+        hint = next((h for h in GODOT_HINTS if n.lower().endswith(h)), None)
+        if hint and hint not in allow:
+            found.append(f"{n} ({hint})")
+    return [f"names ending in Godot import hints: {found}"] if found else []
+
+
+def _engine_entry_issues(entry, folder):
+    """The shape manifest.engine_entry writes, for known engines, with each engine's file on disk."""
+    from . import manifest
+
+    if not isinstance(entry, dict) or not entry:
+        return ["engines is not a non-empty object"]
+    issues = []
+    for engine, item in entry.items():
+        if engine not in manifest.ENGINE_AXES:
+            issues.append(f"engines: unknown engine {engine!r}")
+            continue
+        if not isinstance(item, dict) or not isinstance(item.get("file"), str) or not item["file"]:
+            issues.append(f"engines.{engine} has no file")
+            continue
+        if not (folder / item["file"]).exists():
+            issues.append(f"engines.{engine}: {item['file']} is not on disk")
+        if item.get("axes") != manifest.ENGINE_AXES[engine]:
+            issues.append(f"engines.{engine} axes differ from the measured {manifest.ENGINE_AXES[engine]}")
+        if not isinstance(item.get("textures"), dict):
+            issues.append(f"engines.{engine} textures is not an object")
+    return issues

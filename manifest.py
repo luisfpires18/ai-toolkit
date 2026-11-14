@@ -29,6 +29,28 @@ UNITY_IMPORT = {
     "orm": {"textureType": "Default", "sRGBTexture": False},
 }
 
+# Where Blender's axes land in each engine, measured with an asymmetric marker (PLAN-v0.6.md, section 1): the
+# engine axis each Blender axis becomes, and where an asset's front (Blender -Y) ends up. Units: metres except
+# Unreal, which imports FBX in centimetres.
+ENGINE_AXES = {
+    "unity": {"x": "-x", "y": "-z", "z": "y", "front": "+z", "unit": "m"},
+    "unreal": {"x": "x", "y": "-y", "z": "z", "front": "+y", "unit": "cm"},
+    "godot": {"x": "x", "y": "-z", "z": "y", "front": "+z", "unit": "m"},
+}
+
+# What each engine's importer must be told per kind of map. The toolkit bakes OpenGL (+Y) normal maps: Unity and
+# Godot read them as they are, Unreal (DirectX) flips the green channel on import when told.
+_DATA = ("roughness", "metallic", "ao", "metallic_smoothness", "orm")
+ENGINE_IMPORT = {
+    "unity": UNITY_IMPORT,
+    "unreal": {**{k: {"CompressionSettings": "TC_Default", "SRGB": True} for k in ("base_color", "emission")},
+               "normal": {"CompressionSettings": "TC_Normalmap", "SRGB": False, "flip_green_channel": True},
+               **{k: {"CompressionSettings": "TC_Masks", "SRGB": False} for k in _DATA}},
+    "godot": {**{k: {"compress/mode": 2, "compress/normal_map": 2} for k in ("base_color", "emission")},
+              "normal": {"compress/mode": 2, "compress/normal_map": 1, "process/normal_map_invert_y": False},
+              **{k: {"compress/mode": 2, "compress/normal_map": 2} for k in _DATA}},
+}
+
 # The slots URP Lit has. A map with no slot here has no consumer in Unity today; see validate.urp_issues.
 URP_SLOTS = {"base_color": "_BaseMap", "normal": "_BumpMap", "emission": "_EmissionMap",
              "metallic_smoothness": "_MetallicGlossMap", "ao": "_OcclusionMap"}
@@ -54,9 +76,9 @@ def texture_entry(path, kind, relative_to=None):
 
 
 def build(asset_id, mesh, materials, textures=(), renders=None, provenance=None, checks=None, passed=None,
-          rig=None, lods=None, budget=None):
+          rig=None, lods=None, budget=None, engines=None):
     """Assemble the per-asset record. `mesh` and `materials` come from the caller, which knows what it built.
-    `rig` (from rig_entry), `lods` (from lod_entry) and `budget` (from validate.budget) are added only when given, so other records stay the same."""
+    `rig` (from rig_entry), `lods` (from lod_entry), `budget` (from validate.budget) and `engines` (from engine_entry) are added only when given, so other records stay the same."""
     report = checks or {}
     data = {"schema": SCHEMA, "asset_id": asset_id, "mesh": mesh, "materials": list(materials),
             "textures": list(textures), "renders": renders or {}, "provenance": provenance or {},
@@ -67,7 +89,19 @@ def build(asset_id, mesh, materials, textures=(), renders=None, provenance=None,
         data["lods"] = lods
     if budget is not None:
         data["budget"] = budget
+    if engines is not None:
+        data["engines"] = engines
     return data
+
+
+def engine_entry(files, kinds=()):
+    """{engine: {"file", "axes", "textures": {kind: importer settings}}} for the engines in files ({engine: file
+    name}); kinds are the map kinds the asset ships."""
+    unknown = sorted(set(files) - set(ENGINE_AXES))
+    if unknown:
+        raise ValueError(f"unknown engines {unknown}; known: {sorted(ENGINE_AXES)}")
+    return {e: {"file": str(f), "axes": ENGINE_AXES[e],
+                "textures": {k: ENGINE_IMPORT[e].get(k, {}) for k in kinds}} for e, f in files.items()}
 
 
 def lod_entry(lods, heights=None):

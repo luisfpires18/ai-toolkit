@@ -18,9 +18,9 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | `rig.py` | `bone`, `chain`, `mirror` (skeletons as plain values), `armature`, `organize` (bone collections), `skeleton` (a stable record), `bind` (automatic or scripted weights, limited and normalized), `weights` |
 | `anim.py` | `clip` (keyed clip on its own NLA track), `clips`, `solo`, `pose_at`, `deformed`, `frames`, `fcurves`, `bone_path` |
 | `lod.py` | `lod_chain` (collapse-decimated `<base>_LOD<n>` copies), `deviation`, `normal_deviation`, `screen_heights` |
-| `export.py` | `fbx` with `FBX_SETTINGS`; `fbx_rig` with `FBX_RIG_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
-| `manifest.py` | `build` (optional `rig`, `lods`, `budget`), `rig_entry`, `lod_entry`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
-| `validate.py` | `asset_report` / `passed`; `bone_issues`, `skin_issues`, `clip_issues`, `fbx_rig_issues`, `rig_report`; `lod_issues`; `triangle_quality_issues`, `draw_calls`, `texture_memory`, `budget`, `budget_report`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
+| `export.py` | `fbx` with `FBX_SETTINGS`; `fbx_rig` with `FBX_RIG_SETTINGS`; `gltf` with `GLTF_SETTINGS`; `PRESETS`, `for_engine`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
+| `manifest.py` | `build` (optional `rig`, `lods`, `budget`, `engines`), `engine_entry`, `ENGINE_AXES`, `ENGINE_IMPORT`, `rig_entry`, `lod_entry`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
+| `validate.py` | `asset_report` / `passed`; `bone_issues`, `skin_issues`, `clip_issues`, `fbx_rig_issues`, `rig_report`; `lod_issues`; `triangle_quality_issues`, `draw_calls`, `texture_memory`, `budget`, `budget_report`; `gltf_issues`, `unreal_issues`, `godot_issues`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
 Conventions: metres, +Z up, the asset's front faces -Y. `FBX_SETTINGS` is the export call woo-runeforge and woo-rts already use (`FBX_SCALE_ALL`, forward `-Z`, up `Y`, baked space transform, face smoothing, `STRIP` paths), plus triangulation on export.
 
@@ -236,6 +236,22 @@ manifest.build(..., budget=validate.budget([mesh], textures))
 `budget` states an asset's triangles, draw calls and texture memory; `budget_report` checks them against budgets in the shape `passed()` reads. Texture memory is an **estimate** with a full mip chain: RGBA8 uncompressed (4 bytes per pixel), and the block-compressed formats Unity picks on desktop (BC7 for colour at 1 byte, BC5 for normal maps at 1 byte, BC4 for roughness, metallic and AO at 0.5). The budget is checked against the compressed figure, which is what ships; the engine and platform decide the real format.
 
 **Material atlases are left out.** Measured first: the proof assets use one to three materials, so an atlas saves at most two draw calls per asset, while it needs every material rebaked into one sheet and lowers each part's texel density; Unity's SRP Batcher already makes switching materials that share a shader cheap. A game with many small props on separate materials can plan one with its own numbers.
+
+## glTF and engine presets
+
+```python
+export.gltf("out/test_hammer.glb", [mesh])           # GLB: +Y up, metres, modifiers applied
+validate.gltf_issues("out/test_hammer.glb", mesh)
+export.for_engine("godot", "out/test_hammer", [mesh])  # .glb for Godot, .fbx for Unity and Unreal
+validate.unreal_issues(mesh), validate.godot_issues(mesh)
+manifest.build(..., engines=manifest.engine_entry({"unity": "a.fbx", "unreal": "a.fbx", "godot": "a.glb"}, kinds))
+```
+
+`gltf` writes a GLB with `GLTF_SETTINGS`: Blender (x, y, z) becomes glTF (x, z, -y), one primitive per material, normals and the first UV layer. The exporter reads the real selection rather than a `temp_override`, so `gltf` selects the objects for the call and restores the selection afterwards. `gltf_issues` reads the file back without importing it: a mesh node named like the object with an identity transform, the same triangles per material, bounds under the axis change, normals present, unit length and facing the way each triangle winds, and UVs when the mesh has them. A malformed file is reported, not raised.
+
+`PRESETS` says which file each engine imports: the same FBX for Unity and Unreal, a GLB for Godot. `unreal_issues` checks names Unreal refuses or rewrites, a UV layer for its lightmap generation, and that every `UCX_<name>_<nn>` collision mesh is closed and convex. `godot_issues` checks names ending in Godot's import hints (`-col`, `-noimp`, `-navmesh` and the rest), which turn a mesh into collision or drop it.
+
+`manifest.engine_entry` records, per engine, the file to import, where Blender's axes land (`ENGINE_AXES`, measured in each engine with an asymmetric marker: Unity (-x, z, -y) with the front on +Z, Godot (x, z, -y) with the front on +Z, Unreal (x, -y, z) in centimetres with the front on +Y) and what its importer must be told for each map (`ENGINE_IMPORT`). The toolkit bakes OpenGL normal maps: Unity and Godot read them as they are, and Unreal's entry asks for the green channel to be flipped.
 
 ## The manifest: what a build produced
 
