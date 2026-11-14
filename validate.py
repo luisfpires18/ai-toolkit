@@ -554,6 +554,36 @@ def manifest_issues(path):
                 issues.append(f"{material.get('name')} uses {file} for {kind}, which the textures list omits")
     if "rig" in data:
         issues += _rig_entry_issues(data["rig"])
+    if "lods" in data:
+        issues += _lod_entry_issues(data["lods"])
+    return issues
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _lod_entry_issues(lods):
+    """The types manifest.lod_entry writes, and a chain that gets lighter and smaller on screen."""
+    if not isinstance(lods, list) or not lods:
+        return ["lods is not a non-empty list"]
+    issues = []
+    first = lods[0].get("name", "") if isinstance(lods[0], dict) else ""
+    base = first[:-len("_LOD0")] if isinstance(first, str) and first.endswith("_LOD0") else None
+    for i, entry in enumerate(lods):
+        if not isinstance(entry, dict) or base is None or entry.get("name") != f"{base}_LOD{i}":
+            issues.append(f"lods[{i}] is not named {base or '<base>'}_LOD{i}")
+            continue
+        if not isinstance(entry.get("triangles"), int) or isinstance(entry.get("triangles"), bool)                 or entry["triangles"] < 1:
+            issues.append(f"{entry['name']} triangles is not a positive whole number")
+        if not _number(entry.get("deviation")) or entry["deviation"] < 0:
+            issues.append(f"{entry['name']} deviation is not a distance")
+        if not _number(entry.get("screen_height")) or not 0 < entry["screen_height"] <= 1:
+            issues.append(f"{entry['name']} screen_height is not in (0, 1]")
+    if not issues:
+        for a, b in zip(lods, lods[1:]):
+            if b["triangles"] >= a["triangles"] or b["screen_height"] >= a["screen_height"]:
+                issues.append(f"{b['name']} is not lighter and smaller on screen than {a['name']}")
     return issues
 
 
@@ -1384,3 +1414,53 @@ def asset_report(obj, bounds=None, tolerance=0.001, materials=(), max_triangles=
 
 def passed(report):
     return not any(report.values())
+
+
+def lod_issues(lods, max_deviation, max_normal_angle=20.0, tolerance=0.1):
+    """A LOD chain from lod.lod_chain, LOD0 first, each LOD checked against LOD0: names <base>_LOD<n> in order;
+    mesh_issues; triangles at most tolerance above the ratio's target and fewer than the LOD before; shape deviation
+    within max_deviation metres; normal deviation (95th percentile) within max_normal_angle degrees; every material
+    slot kept and, if LOD0's faces use it, still used; every UV layer kept, passing uv_issues where LOD0 does."""
+    from . import lod as lod_module
+
+    if not lods:
+        return ["no LODs"]
+    first = lods[0]
+    base = first.name[:-len("_LOD0")] if first.name.endswith("_LOD0") else None
+    issues = [] if base else [f"{first.name} is not named <base>_LOD0"]
+    triangles = [triangle_count(o) for o in lods]
+    slots = [s.material.name if s.material else None for s in first.material_slots]
+    used = {p.material_index for p in first.data.polygons}
+    layers = [layer.name for layer in first.data.uv_layers]
+    uvs_clean = layers and not uv_issues(first)
+    for i, obj in enumerate(lods[1:], start=1):
+        label = obj.name
+        if base and obj.name != f"{base}_LOD{i}":
+            issues.append(f"{obj.name} should be named {base}_LOD{i}")
+        issues += [f"{label}: {issue}" for issue in mesh_issues(obj)]
+        ratio = obj.get(lod_module.RATIO)
+        if not _number(ratio) or not 0 < ratio < 1:
+            issues.append(f"{label}: no valid {lod_module.RATIO} (a ratio in (0, 1)), so its triangle target is unknown")
+        elif triangles[i] > triangles[0] * ratio * (1 + tolerance):
+            issues.append(f"{label}: {triangles[i]} triangles, over {ratio:g} of LOD0's {triangles[0]} by more than "
+                          f"{tolerance:.0%}")
+        if triangles[i] >= triangles[i - 1]:
+            issues.append(f"{label}: {triangles[i]} triangles, not fewer than the {triangles[i - 1]} before it")
+        gap = lod_module.deviation(first, obj)
+        if gap > max_deviation:
+            issues.append(f"{label}: surface deviates {gap * 1000:.2f} mm from LOD0, over {max_deviation * 1000:.2f}")
+        angle = lod_module.normal_deviation(first, obj)
+        if angle > max_normal_angle:
+            issues.append(f"{label}: normals deviate {angle:.1f} degrees (95th percentile), over {max_normal_angle:g}")
+        mine = [s.material.name if s.material else None for s in obj.material_slots]
+        if mine != slots:
+            issues.append(f"{label}: material slots {mine}, LOD0 has {slots}")
+        else:
+            lost = sorted(slots[k] or str(k) for k in used - {p.material_index for p in obj.data.polygons})
+            if lost:
+                issues.append(f"{label}: no face uses {lost} any more")
+        if [layer.name for layer in obj.data.uv_layers] != layers:
+            issues.append(f"{label}: UV layers {[layer.name for layer in obj.data.uv_layers]}, LOD0 has {layers}")
+        elif uvs_clean:
+            issues += [f"{label}: {issue}" for issue in uv_issues(obj)]
+    return issues

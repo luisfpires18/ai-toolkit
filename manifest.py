@@ -54,16 +54,30 @@ def texture_entry(path, kind, relative_to=None):
 
 
 def build(asset_id, mesh, materials, textures=(), renders=None, provenance=None, checks=None, passed=None,
-          rig=None):
+          rig=None, lods=None):
     """Assemble the per-asset record. `mesh` and `materials` come from the caller, which knows what it built.
-    `rig` (from rig_entry) is added only when given, so static assets keep the same record."""
+    `rig` (from rig_entry) and `lods` (from lod_entry) are added only when given, so other records stay the same."""
     report = checks or {}
     data = {"schema": SCHEMA, "asset_id": asset_id, "mesh": mesh, "materials": list(materials),
             "textures": list(textures), "renders": renders or {}, "provenance": provenance or {},
             "checks": report, "passed": passed if passed is not None else not any(report.values())}
     if rig is not None:
         data["rig"] = rig
+    if lods is not None:
+        data["lods"] = lods
     return data
+
+
+def lod_entry(lods, heights=None):
+    """Per LOD of a chain (LOD0 first): name, triangles, deviation from LOD0 in metres and Unity screen height."""
+    from . import lod, validate
+
+    heights = heights or lod.screen_heights(len(lods))
+    if len(heights) != len(lods):
+        raise ValueError(f"{len(lods)} LODs but {len(heights)} screen heights")
+    return [{"name": o.name, "triangles": validate.triangle_count(o),
+             "deviation": 0.0 if i == 0 else round(lod.deviation(lods[0], o), 6), "screen_height": h}
+            for i, (o, h) in enumerate(zip(lods, heights))]
 
 
 def rig_entry(arm):

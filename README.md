@@ -17,9 +17,10 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | `render.py` | `studio` (CPU Cycles, gradient studio world, three-light rig carried by the camera), `frame`, `render`, `reference_views`, `comparison_views`, `detail_views` (named world boxes, optionally with another material such as the baked one); `VIEWS`: front, back, side, top, three_quarter, isometric |
 | `rig.py` | `bone`, `chain`, `mirror` (skeletons as plain values), `armature`, `organize` (bone collections), `skeleton` (a stable record), `bind` (automatic or scripted weights, limited and normalized), `weights` |
 | `anim.py` | `clip` (keyed clip on its own NLA track), `clips`, `solo`, `pose_at`, `deformed`, `frames`, `fcurves`, `bone_path` |
+| `lod.py` | `lod_chain` (collapse-decimated `<base>_LOD<n>` copies), `deviation`, `normal_deviation`, `screen_heights` |
 | `export.py` | `fbx` with `FBX_SETTINGS`; `fbx_rig` with `FBX_RIG_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
-| `manifest.py` | `build` (optional `rig`), `rig_entry`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
-| `validate.py` | `asset_report` / `passed`; `bone_issues`, `skin_issues`, `clip_issues`, `fbx_rig_issues`, `rig_report`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
+| `manifest.py` | `build` (optional `rig`, `lods`), `rig_entry`, `lod_entry`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
+| `validate.py` | `asset_report` / `passed`; `bone_issues`, `skin_issues`, `clip_issues`, `fbx_rig_issues`, `rig_report`; `lod_issues`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
 Conventions: metres, +Z up, the asset's front faces -Y. `FBX_SETTINGS` is the export call woo-runeforge and woo-rts already use (`FBX_SCALE_ALL`, forward `-Z`, up `Y`, baked space transform, face smoothing, `STRIP` paths), plus triangulation on export.
 
@@ -204,6 +205,19 @@ A clip is one action, keyed from plain values (`location`, `rotation` as Euler X
 `clip_issues` checks that the clip is on the armature's NLA tracks, its name (no `|`, no edge spaces), at least two whole frames, curves only for the armature's pose bones, no key outside the range, and that a loop clip ends where it starts.
 
 `FBX_RIG_SETTINGS` is `FBX_SETTINGS` plus the armature, every NLA strip baked at every frame, Blender's own bone axes (primary Y, secondary X) and no leaf bones; `FBX_SETTINGS` is unchanged, so static exports stay as they were. `fbx_rig_issues` imports the file and compares it with the source: bone names, parents and rest heads, each clip and its frame range, and every mesh's deformed vertices at every frame of every clip. That last comparison is the import-ready check: it measures what the mesh looks like, not how bones are stored. Bone tails are not compared, because FBX stores no length for a leaf bone and the importer guesses one. The file stores each clip under its own name; Blender's importer names it `<armature>|<clip>`, which is why `|` is refused in clip names. The import goes into the current scene, because Blender's importer switches the armature to edit mode through the window's view layer; everything it creates is removed afterwards. The check is a Blender round trip: no engine import has been tested (Phase 6).
+
+## Levels of detail
+
+```python
+lods = lod.lod_chain(mesh, ratios=(0.5, 0.25))      # [mesh renamed <name>_LOD0, <name>_LOD1, <name>_LOD2]
+validate.lod_issues(lods, max_deviation=0.002)      # metres from LOD0
+export.fbx("out/test_hammer_lods.fbx", lods)        # one FBX; Unity builds an LOD Group from the _LOD<n> names
+manifest.build(..., lods=manifest.lod_entry(lods))   # triangles, deviation and screen height per LOD
+```
+
+Each LOD is a copy of LOD0, collapse-decimated to its ratio of LOD0's triangles, with modifiers applied and triangulated; LOD0 is the mesh itself, unchanged except for its name. Collapse decimation keeps the UV layer, the material slots and the custom normals, and on the hammer, panel and bracket it stays closed, outward and reproducible, deviating 0.2 to 0.9 mm at a quarter of the triangles. Planar dissolve first was measured and left out: 15 % fewer triangles on the hammer for twice the deviation.
+
+`lod_issues` checks each LOD against LOD0: its name, `mesh_issues`, triangles at most 10 % above its ratio's target and fewer than the LOD before, the surface within `max_deviation` (both ways, vertices and face centres onto the nearest point of the other), normals within 20 degrees at the 95th percentile of face area, every material slot kept and still used, and every UV layer kept and clean. The normal bound is a percentile because the nearest face can be an inside one where parts overlap: on the hammer, 1 % of the area matches the handle inside the head. `screen_heights` gives Unity LOD Group heights (0.6, 0.3, 0.15, ...). Unreal and Godot do not read the `_LOD<n>` names; their presets are Phase 6.
 
 ## The manifest: what a build produced
 
