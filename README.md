@@ -15,9 +15,10 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | `materials.py` | `pbr` (one Principled BSDF), procedural `metal`, `leather`, `wood`; `METALS` (measured linear base colours), `hex_color` (sRGB hex to linear) |
 | `bake.py` | `bake_map` / `bake_maps` (base colour, normal, roughness, metallic, AO, emission, with high-to-low through Blender's automatic cage or straight along each face's normal), `pack_metallic_smoothness` (Unity) and `pack_orm` (glTF), `baked_material`, `setup` |
 | `render.py` | `studio` (CPU Cycles, gradient studio world, three-light rig carried by the camera), `frame`, `render`, `reference_views`, `comparison_views`, `detail_views` (named world boxes, optionally with another material such as the baked one); `VIEWS`: front, back, side, top, three_quarter, isometric |
+| `rig.py` | `bone`, `chain`, `mirror` (skeletons as plain values), `armature`, `organize` (bone collections), `skeleton` (a stable record), `bind` (automatic or scripted weights, limited and normalized), `weights` |
 | `export.py` | `fbx` with `FBX_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
 | `manifest.py` | `build`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
-| `validate.py` | `asset_report` / `passed`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
+| `validate.py` | `asset_report` / `passed`; `bone_issues`, `skin_issues`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
 Conventions: metres, +Z up, the asset's front faces -Y. `FBX_SETTINGS` is the export call woo-runeforge and woo-rts already use (`FBX_SCALE_ALL`, forward `-Z`, up `Y`, baked space transform, face smoothing, `STRIP` paths), plus triangulation on export.
 
@@ -171,6 +172,21 @@ geo.mirror_copy(bracket, "X")          # a finished solid and its twin: two shel
 ```
 
 Mirroring is about the **world** plane, so the object's transform is applied first. A Mirror modifier works about the object's own origin, and a solid moved off the plane would otherwise be mirrored onto itself: a box at x 0.04..0.08 came back as eight duplicate vertices rather than a twin. `mirror_seam` is only for a shape that is open along the plane and refuses anything else, since mirroring a closed solid welds nothing while looking finished. Nothing here welds two solids together: that is `carve.union`, which removes the faces between them.
+
+## Skeletons and skinning
+
+```python
+bones = [rig.bone("spine", (0, 0, 0), (0, 0, 0.4)),
+         *rig.chain(["arm.L", "hand.L"], [(0.05, 0, 0.35), (0.25, 0, 0.35), (0.35, 0, 0.35)], parent="spine")]
+arm = rig.armature("Rig", rig.mirror(bones))       # adds arm.R and hand.R, mirrored across X
+rig.organize(arm, {"Arms": ["arm.L", "arm.R", "hand.L", "hand.R"]})
+rig.bind(mesh, arm)                                 # automatic weights; or weights=lambda co: {"spine": 1.0}
+validate.bone_issues(arm, max_bones=64), validate.skin_issues(mesh, arm, max_influences=4)
+```
+
+A skeleton is a list of plain dicts, parents before children. `armature` refuses what Blender would silently change: a duplicate name (Blender renames it `.001`), a parent that is unknown or comes later, a bone shorter than 0.1 mm (Blender deletes it), and a connected bone whose head is not its parent's tail (Blender moves the head). `bind` parents the mesh to the armature, keeping its world transform, adds one Armature modifier, and weights it: `weights="AUTO"` is Blender's bone heat weighting, and a callable from a world position to `{bone: weight}` gives scripted weights for rigid parts that heat weighting would blend across a gap. Either way, weights under 0.0001 are dropped, each vertex keeps its four largest (`max_influences`, Unity's default) and they are scaled to sum to 1. That last step is needed: automatic weights on a plain column came out summing to 1.025. A vertex left with no weight raises, so a failed heat solve is never silent.
+
+`bone_issues` checks one root, names without spaces, `|` or non-ASCII characters, `.L`/`.R` twins mirrored across X, deform bones under deform parents (an engine that imports deform bones only would lose the link), bone and depth budgets, and the armature's transform. `skin_issues` checks the modifier and parent, that every vertex is weighted, sums to 1 within 0.001 and sits on at most `max_influences` bones, that no vertex group names a missing or non-deform bone, and that every deform bone moves something.
 
 ## The manifest: what a build produced
 

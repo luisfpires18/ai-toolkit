@@ -872,6 +872,88 @@ def _inside(triangle, point, normal, margin=1e-6):
     return True
 
 
+def bone_issues(arm, max_bones=None, max_depth=None, tolerance=1e-4):
+    """Skeleton rules an engine import depends on: one root; names without spaces, '|' or non-ASCII characters;
+    every .L bone with a .R twin mirrored across X (and the reverse); deform bones under deform parents; at least
+    one deform bone, at most max_bones of them, chains at most max_depth bones deep; applied armature transforms."""
+    if arm.type != "ARMATURE":
+        return [f"{arm.name} is a {arm.type}, not an armature"]
+    bones = arm.data.bones
+    issues = []
+    roots = [b.name for b in bones if not b.parent]
+    if len(roots) != 1:
+        issues.append(f"{len(roots)} root bones {roots}, expected one")
+    bad = [b.name for b in bones if " " in b.name or "|" in b.name or not b.name.isascii()]
+    if bad:
+        issues.append(f"bone names with spaces, '|' or non-ASCII characters: {bad}")
+    for b in bones:
+        for side, other in ((".L", ".R"), (".R", ".L")):
+            if not b.name.endswith(side):
+                continue
+            twin = bones.get(b.name[:-2] + other)
+            if twin is None:
+                issues.append(f"{b.name} has no {other} twin")
+            elif side == ".L":
+                mirrored = Vector((-b.head_local.x, b.head_local.y, b.head_local.z))
+                if (twin.head_local - mirrored).length > tolerance:
+                    issues.append(f"{twin.name}'s head is not the mirror of {b.name}'s across X")
+    loose = [b.name for b in bones if b.use_deform and b.parent and not b.parent.use_deform]
+    if loose:
+        issues.append(f"deform bones under non-deform parents: {loose}")
+    deform = [b for b in bones if b.use_deform]
+    if not deform:
+        issues.append("no deform bones")
+    if max_bones is not None and len(deform) > max_bones:
+        issues.append(f"{len(deform)} deform bones, over the budget of {max_bones}")
+    depth = max((len(b.parent_recursive) + 1 for b in bones), default=0)
+    if max_depth is not None and depth > max_depth:
+        issues.append(f"a chain {depth} bones deep, over the limit of {max_depth}")
+    return issues + [f"armature {t}" for t in transform_issues(arm)]
+
+
+def skin_issues(mesh, arm, max_influences=4, tolerance=1e-3):
+    """Skinning rules: exactly one Armature modifier, targeting arm; the mesh parented to arm; every vertex weighted,
+    its weights summing to 1 within tolerance, on at most max_influences bones; no vertex group named after a missing
+    or non-deform bone; no deform bone that moves no vertex."""
+    modifiers = [m for m in mesh.modifiers if m.type == "ARMATURE"]
+    if not modifiers:
+        return [f"{mesh.name} has no Armature modifier"]
+    issues = []
+    if len(modifiers) > 1:
+        issues.append(f"{len(modifiers)} Armature modifiers, expected one")
+    if modifiers[0].object != arm:
+        target = modifiers[0].object.name if modifiers[0].object else "nothing"
+        issues.append(f"the Armature modifier targets {target}, not {arm.name}")
+    if mesh.parent != arm:
+        issues.append(f"{mesh.name} is not parented to {arm.name}")
+    bones = arm.data.bones
+    deform = {b.name for b in bones if b.use_deform}
+    groups = {g.index: g.name for g in mesh.vertex_groups}
+    missing = sorted(n for n in groups.values() if n not in bones)
+    if missing:
+        issues.append(f"vertex groups named after no bone: {missing}")
+    static = sorted(n for n in groups.values() if n in bones and n not in deform)
+    if static:
+        issues.append(f"vertex groups for non-deform bones: {static}")
+    unweighted = unsummed = crowded = 0
+    used = set()
+    for v in mesh.data.vertices:
+        weights = [(groups[g.group], g.weight) for g in v.groups if groups[g.group] in deform and g.weight > 0]
+        used.update(n for n, _ in weights)
+        total = sum(w for _, w in weights)
+        unweighted += not weights
+        unsummed += bool(weights) and abs(total - 1.0) > tolerance
+        crowded += len(weights) > max_influences
+    for n, what in ((unweighted, "with no weight"), (unsummed, f"whose weights do not sum to 1 (within {tolerance})"),
+                    (crowded, f"on more than {max_influences} bones")):
+        if n:
+            issues.append(f"{n} vertices {what}")
+    idle = sorted(deform - used)
+    if idle:
+        issues.append(f"deform bones that move no vertex: {idle}")
+    return issues
+
+
 def triangle_count(obj):
     mesh = _mesh(obj)
     mesh.calc_loop_triangles()
