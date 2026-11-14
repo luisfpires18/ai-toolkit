@@ -2,7 +2,7 @@
 
 Shared Blender Python for building game assets in the Weapons of Order repositories: mesh construction, materials, studio renders, FBX export and technical validation. It runs in Blender's own Python (`bpy`) and needs no Blender MCP, no Claude, no network, no pip packages and no add-ons beyond the FBX add-on that ships enabled with Blender.
 
-**Tested with Blender 5.2.3 LTS** (Windows 11 locally; Linux in CI, `.github/workflows/blender-toolkit.yml`). The version is `TESTED_BLENDER` in `__init__.py`; importing the toolkit under another minor version prints a warning. Toolkit version: `__version__` (0.3.0).
+**Tested with Blender 5.2.3 LTS** (Windows 11 locally; Linux in CI, `.github/workflows/blender-toolkit.yml`). The version is `TESTED_BLENDER` in `__init__.py`; importing the toolkit under another minor version prints a warning. Toolkit version: `__version__` (0.4.0).
 
 ## Modules
 
@@ -203,7 +203,7 @@ A clip is one action, keyed from plain values (`location`, `rotation` as Euler X
 
 `clip_issues` checks that the clip is on the armature's NLA tracks, its name (no `|`, no edge spaces), at least two whole frames, curves only for the armature's pose bones, no key outside the range, and that a loop clip ends where it starts.
 
-`FBX_RIG_SETTINGS` is `FBX_SETTINGS` plus the armature, every NLA strip baked at every frame, Blender's own bone axes (primary Y, secondary X) and no leaf bones; `FBX_SETTINGS` is unchanged, so static exports stay as they were. `fbx_rig_issues` imports the file and compares it with the source: bone names, parents and rest heads, each clip and its frame range, and every mesh's deformed vertices at every frame of every clip. That last comparison is the import-ready check: it measures what the mesh looks like, not how bones are stored. Bone tails are not compared, because FBX stores no length for a leaf bone and the importer guesses one. Imported clips are named `<armature>|<clip>`, which is why `|` is refused in clip names. The import goes into the current scene, because Blender's importer switches the armature to edit mode through the window's view layer; everything it creates is removed afterwards. The check is a Blender round trip: no engine import has been tested (Phase 6).
+`FBX_RIG_SETTINGS` is `FBX_SETTINGS` plus the armature, every NLA strip baked at every frame, Blender's own bone axes (primary Y, secondary X) and no leaf bones; `FBX_SETTINGS` is unchanged, so static exports stay as they were. `fbx_rig_issues` imports the file and compares it with the source: bone names, parents and rest heads, each clip and its frame range, and every mesh's deformed vertices at every frame of every clip. That last comparison is the import-ready check: it measures what the mesh looks like, not how bones are stored. Bone tails are not compared, because FBX stores no length for a leaf bone and the importer guesses one. The file stores each clip under its own name; Blender's importer names it `<armature>|<clip>`, which is why `|` is refused in clip names. The import goes into the current scene, because Blender's importer switches the armature to edit mode through the window's view layer; everything it creates is removed afterwards. The check is a Blender round trip: no engine import has been tested (Phase 6).
 
 ## The manifest: what a build produced
 
@@ -279,6 +279,16 @@ The first bakes of this asset were noise while every technical check passed. Eac
 
 With those fixed the map came out flat and the groove invisible, which was the last finding: a square groove gives a normal map nothing to record, so its walls now slope.
 
+### The lamp, for v0.4
+
+`bash scripts/blender.sh toolkit/blender/examples/lamp.py` builds an articulated desk lamp, original and procedural: a round base, two arm segments and a conical shade joined into one mesh of 536 triangles with two materials. It is rigged with four bones in one chain (`base`, `arm_lower`, `arm_upper`, `shade`), weighted by script (each vertex follows the nearest bone, shared half and half within 12 mm of a hinge, so at most two influences), and animated with two clips: `idle` (48 frames, a loop, the shade nods) and `reach` (36 frames, the arms lean forward and the shade tilts back to keep pointing down). It exports `test_lamp.fbx` through `fbx_rig`, passes `rig_report` and `fbx_rig_issues`, writes its manifest with a `rig` entry, and renders three poses from the side with one framing that holds every pose.
+
+| Rest | `idle`, frame 24 | `reach`, frame 36 |
+|---|---|---|
+| ![rest](examples/renders/test_lamp_rest.png) | ![idle](examples/renders/test_lamp_idle.png) | ![reach](examples/renders/test_lamp_reach.png) |
+
+The renders are the default 768 px output at 16 samples. A lamp was chosen because its joints are plain hinges, so a pose can be judged by eye against what the clip means; the first `reach` leaned the arm backwards, which the render showed and no check could. The `.L`/`.R` rules are tested on a small two-armed fixture, not on the lamp.
+
 ## Visual approval is separate
 
 `validate` checks topology, transforms, bounds, materials, UVs, budgets and the FBX file. It cannot tell whether an asset looks right, reads at gameplay size or matches the art direction. Passing checks never make an asset production-quality. `reference_views` produces the same views with the same lighting every run so a person can compare iterations; approval of those renders is the owner's call and is recorded separately from the technical result. The hammer passes every check; visually it is a clean blockout with plausible materials, not a finished prop (flat-looking steel, faint leather grain).
@@ -295,15 +305,18 @@ With those fixed the map came out flat and the groove invisible, which was the l
 | CPU Cycles studio renders: six named views, named detail views (with the baked material where the detail lives in the maps), and procedural-versus-baked comparison | Contact sheets; comparison against reference images |
 | Unity-style FBX export, checked by reading the file back | Engine presets for Unreal and Godot; glTF/GLB export |
 | Per-asset manifest and folder index, with the Unity importer settings each texture needs | A consumer that applies those settings, which belongs in a game repository |
-| Mesh, transform, bounds, material, PBR, UV, density, texture, normal-map, manifest, URP and FBX checks; fingerprint; provenance stamps | Rigging, LODs and animation (Phases 4 and 5) |
+| Mesh, transform, bounds, material, PBR, UV, density, texture, normal-map, manifest, URP and FBX checks; fingerprint; provenance stamps | LODs and optimization (Phase 5) |
+| Skeletons from plain values with chains, mirroring and bone collections; binding with automatic or scripted weights; bone, skin and clip checks; keyed clips on NLA tracks; a rig FBX checked by reimporting it and comparing the deformed mesh frame by frame | Humanoid avatars, retargeting, IK, shape keys, root motion; an engine import of the rig (Phase 6) |
 | Boolean carving and edge finishing; recessed engraving and embossing, as a band or a panel; grooves along a path, square or with sloped walls for a normal map; repeating and mirroring; shells, interior faces, n-gons and self-intersection, opt-in per asset in `asset_report`; an engraving's width against the texel density | Sculpting, remeshing for detail, texture-space displacement; sloped walls for `engrave` |
 
-The plans this was built to are [PLAN-v0.2.md](PLAN-v0.2.md) and [PLAN-v0.3.md](PLAN-v0.3.md), each approved by the owner on 2026-11-13.
+The plans this was built to are [PLAN-v0.2.md](PLAN-v0.2.md) and [PLAN-v0.3.md](PLAN-v0.3.md), each approved by the owner on 2026-11-13, and [PLAN-v0.4.md](PLAN-v0.4.md), approved by the owner's direction of 2026-11-14 with Codex ACCEPTED under the milestone-run rule.
 
-The toolkit's overall sequence is the seven-phase roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11), which is separate from these version numbers. Phase 1 is v0.1.0, Phase 2 is v0.2.0 and Phase 3, advanced geometry and engraving, is v0.3.0. Phases 4 to 6 need their own approved plans. Adoption in a game repository is Phase 7 and is not authorized.
+The toolkit's overall sequence is the seven-phase roadmap in [issue #11](https://github.com/luisfpires18/ai-workflow/issues/11), which is separate from these version numbers. Phase 1 is v0.1.0, Phase 2 is v0.2.0, Phase 3, advanced geometry and engraving, is v0.3.0, and Phase 4, rigging and animation, is v0.4.0. Phases 5 and 6 follow in this repository. Adoption in a game repository is Phase 7, which the owner skipped, and it is not authorized.
 
 ## Limitations and known gaps
 
+- Rigs are checked by a Blender round trip only: `fbx_rig_issues` proves the FBX carries the skeleton, clips and deformation Blender wrote, not that Unity, Unreal or Godot imports them the same way. The rig preset keeps `bake_space_transform`, which Blender calls experimental for armatures; it round-trips in Blender, and an engine import is Phase 6.
+- The FBX stores each clip under its own name (`idle`); it is Blender's importer that prefixes the armature (`test_lamp_rig|idle`, from `import_fbx.py`). What each engine names the clips is unchecked until Phase 6.
 - An FBX still carries only each material's flat Principled values. Procedural detail reaches an engine through the baked maps, not through the mesh file, so an asset that is exported without baking looks flat in game.
 - `fbx_issues` compares corner normals within 5 degrees, not exactly: a triangulated export (what `export_copy` produces) round-trips to within 0.02 degrees, but a mesh left with quads or n-gons is triangulated by the exporter, which shifts normals a degree or two on non-planar polygons. The check still catches inverted normals, flat-versus-smooth mistakes and axis errors.
 - `fbx_issues` proves the file's axes, units, transforms, triangles, bounds, normals and materials, not how an engine shows them. Orientation in Unity was not checked in this phase: woo-rts reports Blender -Y arriving as Unity +Z, while woo-runeforge rotates every imported mesh 180 degrees in `ModelAxisFix`.
