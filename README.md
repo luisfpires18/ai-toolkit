@@ -16,9 +16,10 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | `bake.py` | `bake_map` / `bake_maps` (base colour, normal, roughness, metallic, AO, emission, with high-to-low through Blender's automatic cage or straight along each face's normal), `pack_metallic_smoothness` (Unity) and `pack_orm` (glTF), `baked_material`, `setup` |
 | `render.py` | `studio` (CPU Cycles, gradient studio world, three-light rig carried by the camera), `frame`, `render`, `reference_views`, `comparison_views`, `detail_views` (named world boxes, optionally with another material such as the baked one); `VIEWS`: front, back, side, top, three_quarter, isometric |
 | `rig.py` | `bone`, `chain`, `mirror` (skeletons as plain values), `armature`, `organize` (bone collections), `skeleton` (a stable record), `bind` (automatic or scripted weights, limited and normalized), `weights` |
-| `export.py` | `fbx` with `FBX_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
-| `manifest.py` | `build`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
-| `validate.py` | `asset_report` / `passed`; `bone_issues`, `skin_issues`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
+| `anim.py` | `clip` (keyed clip on its own NLA track), `clips`, `solo`, `pose_at`, `deformed`, `frames`, `fcurves`, `bone_path` |
+| `export.py` | `fbx` with `FBX_SETTINGS`; `fbx_rig` with `FBX_RIG_SETTINGS`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
+| `manifest.py` | `build` (optional `rig`), `rig_entry`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
+| `validate.py` | `asset_report` / `passed`; `bone_issues`, `skin_issues`, `clip_issues`, `fbx_rig_issues`, `rig_report`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
 Conventions: metres, +Z up, the asset's front faces -Y. `FBX_SETTINGS` is the export call woo-runeforge and woo-rts already use (`FBX_SCALE_ALL`, forward `-Z`, up `Y`, baked space transform, face smoothing, `STRIP` paths), plus triangulation on export.
 
@@ -187,6 +188,22 @@ validate.bone_issues(arm, max_bones=64), validate.skin_issues(mesh, arm, max_inf
 A skeleton is a list of plain dicts, parents before children. `armature` refuses what Blender would silently change: a duplicate name (Blender renames it `.001`), a parent that is unknown or comes later, a bone shorter than 0.1 mm (Blender deletes it), and a connected bone whose head is not its parent's tail (Blender moves the head). `bind` parents the mesh to the armature, keeping its world transform, adds one Armature modifier, and weights it: `weights="AUTO"` is Blender's bone heat weighting, and a callable from a world position to `{bone: weight}` gives scripted weights for rigid parts that heat weighting would blend across a gap. Either way, weights under 0.0001 are dropped, each vertex keeps its four largest (`max_influences`, Unity's default) and they are scaled to sum to 1. That last step is needed: automatic weights on a plain column came out summing to 1.025. A vertex left with no weight raises, so a failed heat solve is never silent.
 
 `bone_issues` checks one root, names without spaces, `|` or non-ASCII characters, `.L`/`.R` twins mirrored across X, deform bones under deform parents (an engine that imports deform bones only would lose the link), bone and depth budgets, and the armature's transform. `skin_issues` checks the modifier and parent, that every vertex is weighted, sums to 1 within 0.001 and sits on at most `max_influences` bones, that no vertex group names a missing or non-deform bone, and that every deform bone moves something.
+
+## Clips and the rig export
+
+```python
+anim.clip(arm, "idle", {"shade": [(1, {"rotation": (0, 0, 0)}), (24, {"rotation": (0.2, 0, 0)}),
+                                  (48, {"rotation": (0, 0, 0)})]}, loop=True)
+export.fbx_rig("out/lamp/test_lamp.fbx", arm, [mesh])
+validate.rig_report(arm, [mesh]), validate.fbx_rig_issues("out/lamp/test_lamp.fbx", arm, [mesh])
+manifest.build("test_lamp", mesh_entry, materials, rig=manifest.rig_entry(arm))
+```
+
+A clip is one action, keyed from plain values (`location`, `rotation` as Euler XYZ radians or a quaternion, `scale`) on whole frames, and put on its own NLA track named after it; the armature is left with no active action, so clips never stack. Rotations are keyed as quaternions, Blender's default bone mode, each on the same side of the sphere as the last. `loop=True` marks the clip (`woo_loop`) and makes its curves cycle. Blender 5 actions are layered: the curves are under `action.layers[...].strips[...].channelbags`, which `anim.fcurves` collects, since `action.fcurves` no longer exists.
+
+`clip_issues` checks that the clip is on the armature's NLA tracks, its name (no `|`, no edge spaces), at least two whole frames, curves only for the armature's pose bones, no key outside the range, and that a loop clip ends where it starts.
+
+`FBX_RIG_SETTINGS` is `FBX_SETTINGS` plus the armature, every NLA strip baked at every frame, Blender's own bone axes (primary Y, secondary X) and no leaf bones; `FBX_SETTINGS` is unchanged, so static exports stay as they were. `fbx_rig_issues` imports the file and compares it with the source: bone names, parents and rest heads, each clip and its frame range, and every mesh's deformed vertices at every frame of every clip. That last comparison is the import-ready check: it measures what the mesh looks like, not how bones are stored. Bone tails are not compared, because FBX stores no length for a leaf bone and the importer guesses one. Imported clips are named `<armature>|<clip>`, which is why `|` is refused in clip names. The import goes into the current scene, because Blender's importer switches the armature to edit mode through the window's view layer; everything it creates is removed afterwards. The check is a Blender round trip: no engine import has been tested (Phase 6).
 
 ## The manifest: what a build produced
 

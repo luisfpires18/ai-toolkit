@@ -28,6 +28,20 @@ def fbx(path, objects, **overrides):
     return path
 
 
+# Rigs: the same axes, units and baked space transform, plus the armature and every clip on an NLA track, sampled
+# at every frame (simplify 0) so validate.fbx_rig_issues compares like with like. Blender's own bone axes (primary Y,
+# secondary X) keep rest orientations through the round trip; no leaf bones are added.
+FBX_RIG_SETTINGS = {**FBX_SETTINGS, "object_types": {"ARMATURE", "MESH"}, "bake_anim": True,
+                    "bake_anim_use_nla_strips": True, "bake_anim_use_all_actions": False,
+                    "bake_anim_force_startend_keying": True, "bake_anim_simplify_factor": 0.0,
+                    "primary_bone_axis": "Y", "secondary_bone_axis": "X", "add_leaf_bones": False}
+
+
+def fbx_rig(path, arm, meshes, **overrides):
+    """Export an armature, the meshes bound to it and its clips (NLA strips) with FBX_RIG_SETTINGS."""
+    return fbx(path, [arm, *meshes], **{**FBX_RIG_SETTINGS, **overrides})
+
+
 def provenance(generator, **fields):
     """Where an asset came from: generator (a repository-relative script path), toolkit version and commit,
     Blender version, plus caller fields such as asset_id, source_type or licence."""

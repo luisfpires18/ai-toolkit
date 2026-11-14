@@ -53,12 +53,30 @@ def texture_entry(path, kind, relative_to=None):
             "sha256": digest(path), "unity": UNITY_IMPORT.get(kind, {})}
 
 
-def build(asset_id, mesh, materials, textures=(), renders=None, provenance=None, checks=None, passed=None):
-    """Assemble the per-asset record. `mesh` and `materials` come from the caller, which knows what it built."""
+def build(asset_id, mesh, materials, textures=(), renders=None, provenance=None, checks=None, passed=None,
+          rig=None):
+    """Assemble the per-asset record. `mesh` and `materials` come from the caller, which knows what it built.
+    `rig` (from rig_entry) is added only when given, so static assets keep the same record."""
     report = checks or {}
-    return {"schema": SCHEMA, "asset_id": asset_id, "mesh": mesh, "materials": list(materials),
+    data = {"schema": SCHEMA, "asset_id": asset_id, "mesh": mesh, "materials": list(materials),
             "textures": list(textures), "renders": renders or {}, "provenance": provenance or {},
             "checks": report, "passed": passed if passed is not None else not any(report.values())}
+    if rig is not None:
+        data["rig"] = rig
+    return data
+
+
+def rig_entry(arm):
+    """What a rigged asset carries: bone count, root, a digest of rig.skeleton(), and per clip its name, whole
+    frame range, the scene's frame rate and whether it loops."""
+    from . import anim, rig
+
+    rows = rig.skeleton(arm)
+    fps = bpy.context.scene.render.fps / bpy.context.scene.render.fps_base
+    return {"bones": len(rows), "root": next(r[0] for r in rows if r[1] is None),
+            "skeleton_sha256": hashlib.sha256(json.dumps(rows).encode()).hexdigest(),
+            "clips": [{"name": c.name, "frames": [int(c.frame_range[0]), int(c.frame_range[1])], "fps": fps,
+                       "loop": bool(c.get("woo_loop"))} for c in anim.clips(arm)]}
 
 
 def write(path, data):
