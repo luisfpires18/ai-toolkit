@@ -1388,7 +1388,10 @@ def fbx_issues(path, obj, tolerance=1e-4):
                if layer not in data]
     if b"LayerElementNormal" in data:
         issues += _normal_issues(data, obj, scale)
-    in_file = {name(m) for m in children(objects, b"Material") if parent.get(m.props[0]) == model.props[0]}
+    # A material shared by several models (LODs of one asset) has one OO connection per model, so this one is
+    # looked up among all of them, not in the one-parent map.
+    links = {(c.props[1], c.props[2]) for c in children(children(root, b"Connections")[0], b"C") if c.props[0] == b"OO"}
+    in_file = {name(m) for m in children(objects, b"Material") if (m.props[0], model.props[0]) in links}
     in_blender = {s.material.name for s in obj.material_slots if s.material}
     if in_file != in_blender:
         issues.append(f"materials in the file {sorted(in_file)}, in Blender {sorted(in_blender)}")
