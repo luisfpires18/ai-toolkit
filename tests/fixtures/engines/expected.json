@@ -1,0 +1,205 @@
+{
+  "blender": "5.2.3 LTS",
+  "marker": {
+    "triangles": 48,
+    "materials": [
+      "Base",
+      "Front",
+      "Right",
+      "Up"
+    ],
+    "dimensions": [
+      0.26,
+      0.3,
+      0.32
+    ],
+    "fbx": "marker.fbx",
+    "glb": "marker.glb",
+    "centres": {
+      "Base": [
+        0.0,
+        0.0,
+        0.01
+      ],
+      "Up": [
+        0.0,
+        0.0,
+        0.17
+      ],
+      "Front": [
+        0.0,
+        -0.15,
+        0.04
+      ],
+      "Right": [
+        0.13,
+        0.0,
+        0.04
+      ]
+    }
+  },
+  "hammer_lods": {
+    "triangles": 2772,
+    "materials": [
+      "Hickory",
+      "Leather",
+      "Steel"
+    ],
+    "dimensions": [
+      0.13,
+      0.0354,
+      0.338
+    ],
+    "fbx": "test_hammer_lods.fbx",
+    "glb": "test_hammer_lods.glb",
+    "lods": 3,
+    "lod_triangles": [
+      2772,
+      1386,
+      692
+    ]
+  },
+  "panel": {
+    "triangles": 216,
+    "materials": [
+      "Leather",
+      "Steel"
+    ],
+    "dimensions": [
+      0.3,
+      0.2,
+      0.016
+    ],
+    "fbx": "test_panel.fbx",
+    "glb": "test_panel.glb",
+    "textures": {
+      "test_panel_base_color.png": "base_color",
+      "test_panel_metallic.png": "metallic",
+      "test_panel_metallic_smoothness.png": "metallic_smoothness",
+      "test_panel_normal.png": "normal",
+      "test_panel_roughness.png": "roughness"
+    }
+  },
+  "lamp": {
+    "triangles": 536,
+    "materials": [
+      "Enamel",
+      "Steel"
+    ],
+    "dimensions": [
+      0.18,
+      0.46458,
+      0.38894
+    ],
+    "fbx": "test_lamp.fbx",
+    "glb": "test_lamp.glb",
+    "bones": 4,
+    "clips": [
+      "idle",
+      "reach"
+    ]
+  },
+  "axes": {
+    "unity": {
+      "x": "-x",
+      "y": "-z",
+      "z": "y",
+      "front": "+z",
+      "unit": "m"
+    },
+    "unreal": {
+      "x": "x",
+      "y": "-y",
+      "z": "z",
+      "front": "+y",
+      "unit": "cm"
+    },
+    "godot": {
+      "x": "x",
+      "y": "-z",
+      "z": "y",
+      "front": "+z",
+      "unit": "m"
+    }
+  },
+  "textures": {
+    "test_panel_base_color.png": {
+      "kind": "base_color",
+      "unity": {
+        "textureType": "Default",
+        "sRGBTexture": true
+      },
+      "unreal": {
+        "CompressionSettings": "TC_Default",
+        "SRGB": true
+      },
+      "godot": {
+        "compress/mode": 2,
+        "compress/normal_map": 2
+      }
+    },
+    "test_panel_metallic.png": {
+      "kind": "metallic",
+      "unity": {
+        "textureType": "Default",
+        "sRGBTexture": false
+      },
+      "unreal": {
+        "CompressionSettings": "TC_Masks",
+        "SRGB": false
+      },
+      "godot": {
+        "compress/mode": 2,
+        "compress/normal_map": 2
+      }
+    },
+    "test_panel_metallic_smoothness.png": {
+      "kind": "metallic_smoothness",
+      "unity": {
+        "textureType": "Default",
+        "sRGBTexture": false,
+        "alphaSource": "FromInput"
+      },
+      "unreal": {
+        "CompressionSettings": "TC_Masks",
+        "SRGB": false
+      },
+      "godot": {
+        "compress/mode": 2,
+        "compress/normal_map": 2
+      }
+    },
+    "test_panel_normal.png": {
+      "kind": "normal",
+      "unity": {
+        "textureType": "NormalMap",
+        "sRGBTexture": false
+      },
+      "unreal": {
+        "CompressionSettings": "TC_Normalmap",
+        "SRGB": false,
+        "flip_green_channel": true
+      },
+      "godot": {
+        "compress/mode": 2,
+        "compress/normal_map": 1,
+        "process/normal_map_invert_y": false
+      }
+    },
+    "test_panel_roughness.png": {
+      "kind": "roughness",
+      "unity": {
+        "textureType": "Default",
+        "sRGBTexture": false
+      },
+      "unreal": {
+        "CompressionSettings": "TC_Masks",
+        "SRGB": false
+      },
+      "godot": {
+        "compress/mode": 2,
+        "compress/normal_map": 2
+      }
+    }
+  }
+}

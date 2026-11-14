@@ -253,6 +253,19 @@ manifest.build(..., engines=manifest.engine_entry({"unity": "a.fbx", "unreal": "
 
 `manifest.engine_entry` records, per engine, the file to import, where Blender's axes land (`ENGINE_AXES`, measured in each engine with an asymmetric marker: Unity (-x, z, -y) with the front on +Z, Godot (x, z, -y) with the front on +Z, Unreal (x, -y, z) in centimetres with the front on +Y) and what its importer must be told for each map (`ENGINE_IMPORT`). The toolkit bakes OpenGL normal maps: Unity and Godot read them as they are, and Unreal's entry asks for the green channel to be flipped.
 
+## Engine smoke tests
+
+```bash
+python toolkit/blender/engines/smoke.py                     # every engine found
+python toolkit/blender/engines/smoke.py --engines godot     # one
+```
+
+`engines/smoke.py` runs with a system Python, outside Blender, and is not part of CI because no engine runs on the CI runner. Blender builds the fixtures first (`engines/export_fixtures.py`): an orientation marker (a base, an up post, a nub on the front and one on +X, one material each), the hammer with its LODs, the panel with its baked maps, and the lamp rig, plus `expected.json`. Then each engine found (`UNITY_BIN`, `UNREAL_BIN`, `GODOT_BIN`, or the default install paths in the script) imports them in a throwaway project under `toolkit/blender/out/engines/`, headless: Unity in batch mode with URP added from the editor's built-in package (`engines/unity/Smoke.cs`), Unreal through its Python commandlet with `-nullrhi` (`engines/unreal/smoke.py`), Godot with `--headless` (`engines/godot/smoke.gd`). Each script reports what its engine imported; `engines/compare.py` checks it against `expected.json` and writes `report.json`. An engine that is not found is `not run`, never a pass.
+
+Checked in each engine: where each marker part lands (the axis mapping) and which way the front faces, the size in the engine's unit, an identity transform, triangles and materials per asset, normals facing out, the lamp's bones and clips, and the panel's texture importer settings applied from the manifest and read back. In Unity also the LOD Group built from the `_LOD<n>` names and a URP Lit material with the baked maps in `_BaseMap`, `_BumpMap` and `_MetallicGlossMap`. The run's reports are committed under `engines/results/`, and `tests/test_engine_compare.py` replays them in CI and breaks copies of them to prove each fault is caught.
+
+The first run found a bug that every Blender-side check had passed: `render.comparison_views` and `detail_views` swapped in the baked material by clearing the slots, which resets every face to the first material. The panel's FBX is written before its renders, so it shipped correctly, but its saved `.blend` and anything exported afterwards had lost the strap's leather, and all three engines reported one material instead of two. The views now swap materials in place.
+
 ## The manifest: what a build produced
 
 Each asset gets `<asset>.json` beside its FBX, written whole, holding the mesh, the materials, every texture with its size, colour space, hash and **the Unity importer settings it has to be given**, the renders, the provenance and the validation report. The folder's `manifest.json` is an index derived from those: a build updates only its own entry and keeps the others, the way woo-runeforge's `build_weapons.py` already does, so rebuilding one asset never drops the rest.

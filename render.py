@@ -137,6 +137,18 @@ def render(path):
     return path
 
 
+def _fill(obj, materials):
+    """Put a material (or one per slot, from a list) in obj's slots without removing any. Clearing the slots and
+    appending again would reset every face's material index to 0 and lose which face used which material."""
+    if isinstance(materials, list) and not materials:
+        obj.data.materials.clear()  # it had no slots before; the one added below goes again
+        return
+    if not obj.data.materials:
+        obj.data.materials.append(None)  # a mesh with no slots gets one, so it can show the material
+    for i in range(len(obj.data.materials)):
+        obj.data.materials[i] = materials[i] if isinstance(materials, list) else materials
+
+
 def detail_views(objects, out_dir, name, regions, views=("three_quarter",), material=None):
     """Close views of named parts of an asset, so the same crop comes back every run.
 
@@ -154,8 +166,7 @@ def detail_views(objects, out_dir, name, regions, views=("three_quarter",), mate
     try:
         if material is not None:
             for obj in objects:
-                obj.data.materials.clear()
-                obj.data.materials.append(material)
+                _fill(obj, material)
         for region, (lo, hi) in regions.items():
             paths = []
             for view in views:
@@ -165,9 +176,7 @@ def detail_views(objects, out_dir, name, regions, views=("three_quarter",), mate
     finally:
         if material is not None:
             for obj in objects:
-                obj.data.materials.clear()
-                for kept in own[obj.name]:
-                    obj.data.materials.append(kept)
+                _fill(obj, own[obj.name])
     return out
 
 
@@ -182,13 +191,10 @@ def comparison_views(obj, out_dir, name, baked_material, views=("three_quarter",
     procedural = reference_views([obj], out_dir, name, views, detail, detail_view)
     original = [slot.material for slot in obj.material_slots]
     try:
-        obj.data.materials.clear()
-        obj.data.materials.append(baked_material)
+        _fill(obj, baked_material)
         baked = reference_views([obj], out_dir, f"{name}_baked", views, detail, detail_view)
     finally:
-        obj.data.materials.clear()
-        for material in original:
-            obj.data.materials.append(material)
+        _fill(obj, original)
     return {"procedural": procedural, "baked": baked, "difference": difference(procedural, baked)}
 
 

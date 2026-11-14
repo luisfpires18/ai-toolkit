@@ -1,0 +1,663 @@
+{
+  "date": "2026-11-14",
+  "blender": "5.2.3 LTS",
+  "versions": {
+    "unity": "6000.5.7f1",
+    "unreal": "5.8.4-58902052+++UE5+Release-5.8",
+    "godot": "4.7.1-stable (official)"
+  },
+  "passed": true,
+  "rows": [
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Base', 'Front', 'Right', 'Up'] vs ['Base', 'Front', 'Right', 'Up']"
+    },
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "48 vs 48"
+    },
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[0.26, 0.32, 0.3] vs [0.26, 0.32, 0.3]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "identity transform",
+      "status": "pass",
+      "detail": "rotation [0, 0, 0], scale [1, 1, 1]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "normals",
+      "status": "pass",
+      "detail": "48 along and 0 against the winding; expected along"
+    },
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "axes: Base",
+      "status": "pass",
+      "detail": "[0, 0.01, 0] vs [-0.0, 0.01, -0.0]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "axes: Up",
+      "status": "pass",
+      "detail": "[0, 0.169999987, 0] vs [-0.0, 0.17, -0.0]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "axes: Front",
+      "status": "pass",
+      "detail": "[0, 0.04, 0.15] vs [-0.0, 0.04, 0.15]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "axes: Right",
+      "status": "pass",
+      "detail": "[-0.13, 0.04, 0] vs [-0.13, 0.04, -0.0]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "marker",
+      "check": "front",
+      "status": "pass",
+      "detail": "+z vs +z"
+    },
+    {
+      "engine": "unity",
+      "fixture": "hammer_lods",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Hickory', 'Leather', 'Steel'] vs ['Hickory', 'Leather', 'Steel']"
+    },
+    {
+      "engine": "unity",
+      "fixture": "hammer_lods",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "2772 vs 2772"
+    },
+    {
+      "engine": "unity",
+      "fixture": "hammer_lods",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[0.13, 0.338, 0.0354] vs [0.13, 0.338, 0.0354]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "hammer_lods",
+      "check": "identity transform",
+      "status": "pass",
+      "detail": "rotation [0, 0, 0], scale [1, 1, 1]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "hammer_lods",
+      "check": "normals",
+      "status": "pass",
+      "detail": "2772 along and 0 against the winding; expected along"
+    },
+    {
+      "engine": "unity",
+      "fixture": "hammer_lods",
+      "check": "LOD group",
+      "status": "pass",
+      "detail": "3 vs 3"
+    },
+    {
+      "engine": "unity",
+      "fixture": "panel",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Leather', 'Steel'] vs ['Leather', 'Steel']"
+    },
+    {
+      "engine": "unity",
+      "fixture": "panel",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "216 vs 216"
+    },
+    {
+      "engine": "unity",
+      "fixture": "panel",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[0.3, 0.016, 0.2] vs [0.3, 0.016, 0.2]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "panel",
+      "check": "identity transform",
+      "status": "pass",
+      "detail": "rotation [0, 0, 0], scale [1, 1, 1]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "panel",
+      "check": "normals",
+      "status": "pass",
+      "detail": "216 along and 0 against the winding; expected along"
+    },
+    {
+      "engine": "unity",
+      "fixture": "lamp",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Enamel', 'Steel'] vs ['Enamel', 'Steel']"
+    },
+    {
+      "engine": "unity",
+      "fixture": "lamp",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "536 vs 536"
+    },
+    {
+      "engine": "unity",
+      "fixture": "lamp",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[0.18, 0.3889, 0.4646] vs [0.18, 0.3889, 0.4646]"
+    },
+    {
+      "engine": "unity",
+      "fixture": "lamp",
+      "check": "normals",
+      "status": "pass",
+      "detail": "536 along and 0 against the winding; expected along"
+    },
+    {
+      "engine": "unity",
+      "fixture": "lamp",
+      "check": "bones",
+      "status": "pass",
+      "detail": "4 vs 4"
+    },
+    {
+      "engine": "unity",
+      "fixture": "lamp",
+      "check": "clips",
+      "status": "pass",
+      "detail": "['idle', 'reach']; missing []"
+    },
+    {
+      "engine": "unity",
+      "fixture": "test_panel_base_color.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'textureType': 'Default', 'sRGBTexture': True}"
+    },
+    {
+      "engine": "unity",
+      "fixture": "test_panel_metallic.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'textureType': 'Default', 'sRGBTexture': False}"
+    },
+    {
+      "engine": "unity",
+      "fixture": "test_panel_metallic_smoothness.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'textureType': 'Default', 'sRGBTexture': False, 'alphaSource': 'FromInput'}"
+    },
+    {
+      "engine": "unity",
+      "fixture": "test_panel_normal.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'textureType': 'NormalMap', 'sRGBTexture': False}"
+    },
+    {
+      "engine": "unity",
+      "fixture": "test_panel_roughness.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'textureType': 'Default', 'sRGBTexture': False}"
+    },
+    {
+      "engine": "unity",
+      "fixture": "panel",
+      "check": "URP Lit material",
+      "status": "pass",
+      "detail": "shader Universal Render Pipeline/Lit, empty slots [], keywords ['_METALLICSPECGLOSSMAP', '_NORMALMAP']"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Base', 'Front', 'Right', 'Up'] vs ['Base', 'Front', 'Right', 'Up']"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "48 vs 48"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[26.0, 30.0, 32.0] vs [26.0, 30.0, 32.0]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "identity transform",
+      "status": "pass",
+      "detail": "rotation [0.0, 0.0, 0.0], scale [1.0, 1.0, 1.0]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "normals",
+      "status": "pass",
+      "detail": "0 along and 48 against the winding; expected against"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "axes: Base",
+      "status": "pass",
+      "detail": "[0.0, 0.0, 1.0] vs [0.0, -0.0, 1.0]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "axes: Up",
+      "status": "pass",
+      "detail": "[0.0, 0.0, 16.999999791383743] vs [0.0, -0.0, 17.0]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "axes: Front",
+      "status": "pass",
+      "detail": "[0.0, 15.000000476837158, 4.0] vs [0.0, 15.0, 4.0]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "axes: Right",
+      "status": "pass",
+      "detail": "[12.999999523162842, 0.0, 4.0] vs [13.0, -0.0, 4.0]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "marker",
+      "check": "front",
+      "status": "pass",
+      "detail": "+y vs +y"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "hammer_lods",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Hickory', 'Leather', 'Steel'] vs ['Hickory', 'Leather', 'Steel']"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "hammer_lods",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "2772 vs 2772"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "hammer_lods",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[13.0, 3.54, 33.8] vs [13.0, 3.54, 33.8]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "hammer_lods",
+      "check": "identity transform",
+      "status": "pass",
+      "detail": "rotation [0.0, 0.0, 0.0], scale [1.0, 1.0, 1.0]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "hammer_lods",
+      "check": "normals",
+      "status": "pass",
+      "detail": "0 along and 2772 against the winding; expected against"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "panel",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Leather', 'Steel'] vs ['Leather', 'Steel']"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "panel",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "216 vs 216"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "panel",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[30.0, 20.0, 1.6] vs [30.0, 20.0, 1.6]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "panel",
+      "check": "identity transform",
+      "status": "pass",
+      "detail": "rotation [0.0, 0.0, 0.0], scale [1.0, 1.0, 1.0]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "panel",
+      "check": "normals",
+      "status": "pass",
+      "detail": "0 along and 216 against the winding; expected against"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "lamp",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Enamel', 'Steel'] vs ['Enamel', 'Steel']"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "lamp",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[18.0, 46.4581, 38.8935] vs [18.0, 46.458, 38.894]"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "lamp",
+      "check": "bones",
+      "status": "pass",
+      "detail": "5 vs 5"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "lamp",
+      "check": "clips",
+      "status": "pass",
+      "detail": "['test_lampidle', 'test_lampreach']; missing []"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "test_panel_base_color.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'CompressionSettings': 'TC_Default', 'SRGB': True}"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "test_panel_metallic.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'CompressionSettings': 'TC_Masks', 'SRGB': False}"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "test_panel_metallic_smoothness.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'CompressionSettings': 'TC_Masks', 'SRGB': False}"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "test_panel_normal.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'CompressionSettings': 'TC_Normalmap', 'SRGB': False, 'flip_green_channel': True}"
+    },
+    {
+      "engine": "unreal",
+      "fixture": "test_panel_roughness.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'CompressionSettings': 'TC_Masks', 'SRGB': False}"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Base', 'Front', 'Right', 'Up'] vs ['Base', 'Front', 'Right', 'Up']"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "48 vs 48"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[0.26, 0.32, 0.3] vs [0.26, 0.32, 0.3]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "identity transform",
+      "status": "pass",
+      "detail": "rotation [0.0, 0.0, 0.0], scale [1.0, 1.0, 1.0]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "normals",
+      "status": "pass",
+      "detail": "0 along and 48 against the winding; expected against"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "axes: Base",
+      "status": "pass",
+      "detail": "[6.20881734914036e-10, 0.00999999884516001, 6.20881734914036e-10] vs [0.0, 0.01, -0.0]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "axes: Up",
+      "status": "pass",
+      "detail": "[0.0, 0.169999971985817, 0.0] vs [0.0, 0.17, -0.0]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "axes: Front",
+      "status": "pass",
+      "detail": "[0.0, 0.03999999538064, 0.149999991059303] vs [0.0, 0.04, 0.15]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "axes: Right",
+      "status": "pass",
+      "detail": "[0.129999995231628, 0.03999999538064, 0.0] vs [0.13, 0.04, -0.0]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "marker",
+      "check": "front",
+      "status": "pass",
+      "detail": "+z vs +z"
+    },
+    {
+      "engine": "godot",
+      "fixture": "hammer_lods",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Hickory', 'Leather', 'Steel'] vs ['Hickory', 'Leather', 'Steel']"
+    },
+    {
+      "engine": "godot",
+      "fixture": "hammer_lods",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "2772 vs 2772"
+    },
+    {
+      "engine": "godot",
+      "fixture": "hammer_lods",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[0.13, 0.338, 0.0354] vs [0.13, 0.338, 0.0354]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "hammer_lods",
+      "check": "identity transform",
+      "status": "pass",
+      "detail": "rotation [0.0, 0.0, 0.0], scale [1.0, 1.0, 1.0]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "hammer_lods",
+      "check": "normals",
+      "status": "pass",
+      "detail": "0 along and 2772 against the winding; expected against"
+    },
+    {
+      "engine": "godot",
+      "fixture": "panel",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Leather', 'Steel'] vs ['Leather', 'Steel']"
+    },
+    {
+      "engine": "godot",
+      "fixture": "panel",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "216 vs 216"
+    },
+    {
+      "engine": "godot",
+      "fixture": "panel",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[0.3, 0.016, 0.2] vs [0.3, 0.016, 0.2]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "panel",
+      "check": "identity transform",
+      "status": "pass",
+      "detail": "rotation [0.0, 0.0, 0.0], scale [1.0, 1.0, 1.0]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "panel",
+      "check": "normals",
+      "status": "pass",
+      "detail": "0 along and 216 against the winding; expected against"
+    },
+    {
+      "engine": "godot",
+      "fixture": "lamp",
+      "check": "materials",
+      "status": "pass",
+      "detail": "['Enamel', 'Steel'] vs ['Enamel', 'Steel']"
+    },
+    {
+      "engine": "godot",
+      "fixture": "lamp",
+      "check": "triangles",
+      "status": "pass",
+      "detail": "536 vs 536"
+    },
+    {
+      "engine": "godot",
+      "fixture": "lamp",
+      "check": "scale",
+      "status": "pass",
+      "detail": "[0.18, 0.3889, 0.4646] vs [0.18, 0.3889, 0.4646]"
+    },
+    {
+      "engine": "godot",
+      "fixture": "lamp",
+      "check": "normals",
+      "status": "pass",
+      "detail": "0 along and 536 against the winding; expected against"
+    },
+    {
+      "engine": "godot",
+      "fixture": "lamp",
+      "check": "bones",
+      "status": "pass",
+      "detail": "4 vs 4"
+    },
+    {
+      "engine": "godot",
+      "fixture": "lamp",
+      "check": "clips",
+      "status": "pass",
+      "detail": "['idle', 'reach']; missing []"
+    },
+    {
+      "engine": "godot",
+      "fixture": "test_panel_base_color.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'compress/mode': 2, 'compress/normal_map': 2}"
+    },
+    {
+      "engine": "godot",
+      "fixture": "test_panel_metallic.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'compress/mode': 2, 'compress/normal_map': 2}"
+    },
+    {
+      "engine": "godot",
+      "fixture": "test_panel_metallic_smoothness.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'compress/mode': 2, 'compress/normal_map': 2}"
+    },
+    {
+      "engine": "godot",
+      "fixture": "test_panel_normal.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'compress/mode': 2, 'compress/normal_map': 1, 'process/normal_map_invert_y': False}"
+    },
+    {
+      "engine": "godot",
+      "fixture": "test_panel_roughness.png",
+      "check": "texture settings",
+      "status": "pass",
+      "detail": "{'compress/mode': 2, 'compress/normal_map': 2}"
+    }
+  ]
+}

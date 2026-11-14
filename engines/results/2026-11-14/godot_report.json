@@ -1,0 +1,416 @@
+{
+  "engine": "godot",
+  "models": {
+    "marker.glb": {
+      "bones": 0,
+      "clips": [],
+      "lod_group": 0,
+      "meshes": [
+        {
+          "centres": {
+            "Base": [
+              6.20881734914036e-10,
+              0.00999999884516001,
+              6.20881734914036e-10
+            ],
+            "Front": [
+              0.0,
+              0.03999999538064,
+              0.149999991059303
+            ],
+            "Right": [
+              0.129999995231628,
+              0.03999999538064,
+              0.0
+            ],
+            "Up": [
+              0.0,
+              0.169999971985817,
+              0.0
+            ]
+          },
+          "materials": [
+            "Base",
+            "Up",
+            "Front",
+            "Right"
+          ],
+          "name": "marker",
+          "normals_against_winding": 48,
+          "normals_along_winding": 0,
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "size": [
+            0.259999990463257,
+            0.319999992847443,
+            0.300000011920929
+          ],
+          "triangles": 48
+        }
+      ]
+    },
+    "test_hammer_lods.glb": {
+      "bones": 0,
+      "clips": [],
+      "lod_group": 0,
+      "meshes": [
+        {
+          "centres": {
+            "Hickory": [
+              -0.000142794582643546,
+              0.091874286532402,
+              -2.47859873070411e-07
+            ],
+            "Leather": [
+              -8.65831025294028e-05,
+              -0.000276420498266816,
+              -2.59136157865214e-07
+            ],
+            "Steel": [
+              -0.00423603737726808,
+              0.244941368699074,
+              -2.3497601375766e-07
+            ]
+          },
+          "materials": [
+            "Hickory",
+            "Leather",
+            "Steel"
+          ],
+          "name": "test_hammer_LOD0",
+          "normals_against_winding": 2772,
+          "normals_along_winding": 0,
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "size": [
+            0.129999995231628,
+            0.337999999523163,
+            0.0353999994695187
+          ],
+          "triangles": 2772
+        },
+        {
+          "centres": {
+            "Hickory": [
+              4.14179994550068e-05,
+              0.0829368010163307,
+              8.91456147655845e-06
+            ],
+            "Leather": [
+              -3.15805124273538e-07,
+              0.000588955648709089,
+              -2.78761916661097e-07
+            ],
+            "Steel": [
+              -0.00122528336942196,
+              0.245086252689362,
+              0.000158534443471581
+            ]
+          },
+          "materials": [
+            "Hickory",
+            "Leather",
+            "Steel"
+          ],
+          "name": "test_hammer_LOD1",
+          "normals_against_winding": 1386,
+          "normals_along_winding": 0,
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "size": [
+            0.129554584622383,
+            0.337823688983917,
+            0.0353999994695187
+          ],
+          "triangles": 1386
+        },
+        {
+          "centres": {
+            "Hickory": [
+              8.57827471918426e-05,
+              0.0572760589420795,
+              1.50905461850925e-05
+            ],
+            "Leather": [
+              -1.93237665371271e-05,
+              0.000777000212110579,
+              -4.69034457637463e-05
+            ],
+            "Steel": [
+              -0.00722894724458456,
+              0.245005831122398,
+              -4.88370062612375e-07
+            ]
+          },
+          "materials": [
+            "Hickory",
+            "Leather",
+            "Steel"
+          ],
+          "name": "test_hammer_LOD2",
+          "normals_against_winding": 692,
+          "normals_along_winding": 0,
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "size": [
+            0.129190102219582,
+            0.337659806013107,
+            0.0352356322109699
+          ],
+          "triangles": 692
+        }
+      ]
+    },
+    "test_lamp.glb": {
+      "bones": 4,
+      "clips": [
+        "idle",
+        "reach"
+      ],
+      "lod_group": 0,
+      "meshes": [
+        {
+          "centres": {
+            "Enamel": [
+              1.34286096131753e-10,
+              0.140894845128059,
+              0.105059236288071
+            ],
+            "Steel": [
+              -3.88051084321273e-11,
+              0.260000020265579,
+              0.117500029504299
+            ]
+          },
+          "materials": [
+            "Enamel",
+            "Steel"
+          ],
+          "name": "test_lamp",
+          "normals_against_winding": 536,
+          "normals_along_winding": 0,
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "size": [
+            0.180000007152557,
+            0.388935029506683,
+            0.464580684900284
+          ],
+          "triangles": 536
+        }
+      ]
+    },
+    "test_panel.glb": {
+      "bones": 0,
+      "clips": [],
+      "lod_group": 0,
+      "meshes": [
+        {
+          "centres": {
+            "Leather": [
+              -0.00124596932437271,
+              0.014019038528204,
+              0.000185447715921327
+            ],
+            "Steel": [
+              -1.93510800272634e-06,
+              0.00590639282017946,
+              -1.30616490423563e-06
+            ]
+          },
+          "materials": [
+            "Steel",
+            "Leather"
+          ],
+          "name": "test_panel",
+          "normals_against_winding": 216,
+          "normals_along_winding": 0,
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "size": [
+            0.300000011920929,
+            0.0160000007599592,
+            0.200000002980232
+          ],
+          "triangles": 216
+        }
+      ]
+    }
+  },
+  "textures": {
+    "test_panel_base_color.png": {
+      "compress/channel_pack": 0,
+      "compress/hdr_compression": 1,
+      "compress/high_quality": false,
+      "compress/lossy_quality": 0.7,
+      "compress/mode": 2,
+      "compress/normal_map": 2,
+      "compress/rdo_quality_loss": 0.0,
+      "compress/uastc_level": 0,
+      "detect_3d/compress_to": 1,
+      "mipmaps/generate": false,
+      "mipmaps/limit": -1,
+      "process/channel_remap/alpha": 3,
+      "process/channel_remap/blue": 2,
+      "process/channel_remap/green": 1,
+      "process/channel_remap/red": 0,
+      "process/fix_alpha_border": true,
+      "process/hdr_as_srgb": false,
+      "process/hdr_clamp_exposure": false,
+      "process/normal_map_invert_y": false,
+      "process/premult_alpha": false,
+      "process/size_limit": 0,
+      "roughness/mode": 0,
+      "roughness/src_normal": ""
+    },
+    "test_panel_metallic.png": {
+      "compress/channel_pack": 0,
+      "compress/hdr_compression": 1,
+      "compress/high_quality": false,
+      "compress/lossy_quality": 0.7,
+      "compress/mode": 2,
+      "compress/normal_map": 2,
+      "compress/rdo_quality_loss": 0.0,
+      "compress/uastc_level": 0,
+      "detect_3d/compress_to": 1,
+      "mipmaps/generate": false,
+      "mipmaps/limit": -1,
+      "process/channel_remap/alpha": 3,
+      "process/channel_remap/blue": 2,
+      "process/channel_remap/green": 1,
+      "process/channel_remap/red": 0,
+      "process/fix_alpha_border": true,
+      "process/hdr_as_srgb": false,
+      "process/hdr_clamp_exposure": false,
+      "process/normal_map_invert_y": false,
+      "process/premult_alpha": false,
+      "process/size_limit": 0,
+      "roughness/mode": 0,
+      "roughness/src_normal": ""
+    },
+    "test_panel_metallic_smoothness.png": {
+      "compress/channel_pack": 0,
+      "compress/hdr_compression": 1,
+      "compress/high_quality": false,
+      "compress/lossy_quality": 0.7,
+      "compress/mode": 2,
+      "compress/normal_map": 2,
+      "compress/rdo_quality_loss": 0.0,
+      "compress/uastc_level": 0,
+      "detect_3d/compress_to": 1,
+      "mipmaps/generate": false,
+      "mipmaps/limit": -1,
+      "process/channel_remap/alpha": 3,
+      "process/channel_remap/blue": 2,
+      "process/channel_remap/green": 1,
+      "process/channel_remap/red": 0,
+      "process/fix_alpha_border": true,
+      "process/hdr_as_srgb": false,
+      "process/hdr_clamp_exposure": false,
+      "process/normal_map_invert_y": false,
+      "process/premult_alpha": false,
+      "process/size_limit": 0,
+      "roughness/mode": 0,
+      "roughness/src_normal": ""
+    },
+    "test_panel_normal.png": {
+      "compress/channel_pack": 0,
+      "compress/hdr_compression": 1,
+      "compress/high_quality": false,
+      "compress/lossy_quality": 0.7,
+      "compress/mode": 2,
+      "compress/normal_map": 1,
+      "compress/rdo_quality_loss": 0.0,
+      "compress/uastc_level": 0,
+      "detect_3d/compress_to": 1,
+      "mipmaps/generate": false,
+      "mipmaps/limit": -1,
+      "process/channel_remap/alpha": 3,
+      "process/channel_remap/blue": 2,
+      "process/channel_remap/green": 1,
+      "process/channel_remap/red": 0,
+      "process/fix_alpha_border": true,
+      "process/hdr_as_srgb": false,
+      "process/hdr_clamp_exposure": false,
+      "process/normal_map_invert_y": false,
+      "process/premult_alpha": false,
+      "process/size_limit": 0,
+      "roughness/mode": 0,
+      "roughness/src_normal": ""
+    },
+    "test_panel_roughness.png": {
+      "compress/channel_pack": 0,
+      "compress/hdr_compression": 1,
+      "compress/high_quality": false,
+      "compress/lossy_quality": 0.7,
+      "compress/mode": 2,
+      "compress/normal_map": 2,
+      "compress/rdo_quality_loss": 0.0,
+      "compress/uastc_level": 0,
+      "detect_3d/compress_to": 1,
+      "mipmaps/generate": false,
+      "mipmaps/limit": -1,
+      "process/channel_remap/alpha": 3,
+      "process/channel_remap/blue": 2,
+      "process/channel_remap/green": 1,
+      "process/channel_remap/red": 0,
+      "process/fix_alpha_border": true,
+      "process/hdr_as_srgb": false,
+      "process/hdr_clamp_exposure": false,
+      "process/normal_map_invert_y": false,
+      "process/premult_alpha": false,
+      "process/size_limit": 0,
+      "roughness/mode": 0,
+      "roughness/src_normal": ""
+    }
+  },
+  "version": "4.7.1-stable (official)"
+}

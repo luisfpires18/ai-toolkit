@@ -63,3 +63,25 @@ class Render(unittest.TestCase):
             self.assertEqual([p.name for p in painted["corner"]], ["box_red_corner_three_quarter.png"])
             self.assertGreater(mean_red_lead(painted["corner"][0]), mean_red_lead(own["corner"][0]) + 0.05)
         self.assertEqual([slot.material for slot in self.box.material_slots], [iron])  # its own put back
+
+
+class MaterialSwap(unittest.TestCase):
+    """The views that render with another material must give each face its own material back."""
+
+    def test_face_materials_survive_the_swapped_render(self):
+        import tempfile
+        from toolkit.blender import geometry as geo, materials as mat, render as rnd, reset_scene
+        reset_scene()
+        box = geo.box("box", (1, 1, 1))
+        box.data.materials.append(mat.pbr("A", (1, 0, 0)))
+        box.data.materials.append(mat.pbr("B", (0, 0, 1)))
+        for p in box.data.polygons:
+            p.material_index = p.index % 2
+        before = [p.material_index for p in box.data.polygons]
+        rnd.studio(samples=1, resolution=(16, 16))
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            rnd.comparison_views(box, tmp, "box", mat.pbr("Baked", (0, 1, 0)))
+            rnd.detail_views([box], tmp, "box", {"all": ((-0.5, -0.5, -0.5), (0.5, 0.5, 0.5))},
+                             material=mat.pbr("Other", (1, 1, 0)))
+        self.assertEqual([p.material_index for p in box.data.polygons], before)
+        self.assertEqual([s.material.name for s in box.material_slots], ["A", "B"])

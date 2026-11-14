@@ -1,0 +1,328 @@
+{
+  "engine": "unity",
+  "version": "6000.5.7f1",
+  "models": {
+    "marker.fbx": {
+      "meshes": [
+        {
+          "name": "marker",
+          "triangles": 48,
+          "materials": [
+            "Base",
+            "Up",
+            "Front",
+            "Right"
+          ],
+          "size": [
+            0.26,
+            0.32,
+            0.3
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "centres": {
+            "Base": [
+              0,
+              0.01,
+              0
+            ],
+            "Up": [
+              0,
+              0.169999987,
+              0
+            ],
+            "Front": [
+              0,
+              0.04,
+              0.15
+            ],
+            "Right": [
+              -0.13,
+              0.04,
+              0
+            ]
+          },
+          "normals_along_winding": 48,
+          "normals_against_winding": 0
+        }
+      ],
+      "lod_group": 0,
+      "clips": []
+    },
+    "test_hammer_lods.fbx": {
+      "meshes": [
+        {
+          "name": "test_hammer_LOD0",
+          "triangles": 2772,
+          "materials": [
+            "Hickory",
+            "Leather",
+            "Steel"
+          ],
+          "size": [
+            0.13,
+            0.338,
+            0.0354
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "centres": {
+            "Hickory": [
+              0,
+              0.09399999,
+              0
+            ],
+            "Leather": [
+              0,
+              -1.86264515e-09,
+              0
+            ],
+            "Steel": [
+              -0.0100000016,
+              0.244999975,
+              0
+            ]
+          },
+          "normals_along_winding": 2772,
+          "normals_against_winding": 0
+        },
+        {
+          "name": "test_hammer_LOD1",
+          "triangles": 1386,
+          "materials": [
+            "Hickory",
+            "Leather",
+            "Steel"
+          ],
+          "size": [
+            0.129554585,
+            0.3378237,
+            0.0354
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "centres": {
+            "Hickory": [
+              0,
+              0.0939904749,
+              0
+            ],
+            "Leather": [
+              0,
+              4.928559e-06,
+              0
+            ],
+            "Steel": [
+              -0.0100607779,
+              0.245006651,
+              1.21509656e-05
+            ]
+          },
+          "normals_along_winding": 1386,
+          "normals_against_winding": 0
+        },
+        {
+          "name": "test_hammer_LOD2",
+          "triangles": 692,
+          "materials": [
+            "Hickory",
+            "Leather",
+            "Steel"
+          ],
+          "size": [
+            0.1291901,
+            0.3376598,
+            0.0352356322
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "centres": {
+            "Hickory": [
+              0,
+              0.09398325,
+              0
+            ],
+            "Leather": [
+              0,
+              -6.053597e-07,
+              0
+            ],
+            "Steel": [
+              -0.009935094,
+              0.245,
+              -1.86264515e-09
+            ]
+          },
+          "normals_along_winding": 692,
+          "normals_against_winding": 0
+        }
+      ],
+      "lod_group": 3,
+      "clips": []
+    },
+    "test_lamp.fbx": {
+      "meshes": [
+        {
+          "name": "test_lamp",
+          "triangles": 536,
+          "materials": [
+            "Enamel",
+            "Steel"
+          ],
+          "size": [
+            0.18,
+            0.38893503,
+            0.464580685
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "centres": {
+            "Enamel": [
+              0,
+              0.194467515,
+              0.142290339
+            ],
+            "Steel": [
+              0,
+              0.2220808,
+              0.133010879
+            ]
+          },
+          "normals_along_winding": 536,
+          "normals_against_winding": 0,
+          "bones": 4
+        }
+      ],
+      "lod_group": 0,
+      "clips": [
+        "idle",
+        "reach"
+      ]
+    },
+    "test_panel.fbx": {
+      "meshes": [
+        {
+          "name": "test_panel",
+          "triangles": 216,
+          "materials": [
+            "Steel",
+            "Leather"
+          ],
+          "size": [
+            0.3,
+            0.016,
+            0.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "centres": {
+            "Steel": [
+              0,
+              0.006,
+              0
+            ],
+            "Leather": [
+              0,
+              0.014,
+              0
+            ]
+          },
+          "normals_along_winding": 216,
+          "normals_against_winding": 0
+        }
+      ],
+      "lod_group": 0,
+      "clips": []
+    }
+  },
+  "textures": {
+    "test_panel_base_color.png": {
+      "textureType": "Default",
+      "sRGBTexture": true,
+      "alphaSource": "FromInput"
+    },
+    "test_panel_metallic.png": {
+      "textureType": "Default",
+      "sRGBTexture": false,
+      "alphaSource": "FromInput"
+    },
+    "test_panel_metallic_smoothness.png": {
+      "textureType": "Default",
+      "sRGBTexture": false,
+      "alphaSource": "FromInput"
+    },
+    "test_panel_normal.png": {
+      "textureType": "NormalMap",
+      "sRGBTexture": false,
+      "alphaSource": "FromInput"
+    },
+    "test_panel_roughness.png": {
+      "textureType": "Default",
+      "sRGBTexture": false,
+      "alphaSource": "FromInput"
+    }
+  },
+  "urp": {
+    "available": true,
+    "pipeline": "UniversalRenderPipelineAsset",
+    "lit_shader": "Universal Render Pipeline/Lit",
+    "material_shader": "Universal Render Pipeline/Lit",
+    "slots": {
+      "_BaseMap": "test_panel_base_color",
+      "_BumpMap": "test_panel_normal",
+      "_MetallicGlossMap": "test_panel_metallic_smoothness"
+    },
+    "keywords": [
+      "_METALLICSPECGLOSSMAP",
+      "_NORMALMAP"
+    ]
+  }
+}
