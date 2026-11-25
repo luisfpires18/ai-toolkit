@@ -1,0 +1,108 @@
+"""Command line contract for the asset toolkit. Every command prints ONE line, `PASS` or `FAIL: <reason>`, and writes
+the full report to disk (default asset/out/<command>/report.json, or --report FILE). Exit codes: 0 PASS, 1 FAIL,
+2 usage error or command not implemented yet.
+
+  bash scripts/blender.sh asset/cli.py validate <manifest.json> [--report FILE]   (needs Blender: imports bpy)
+  python asset/cli.py engine smoke [--engines unity unreal godot] [--report FILE]  (system Python, no bpy)
+
+Stubs, to be built: source, provenance, polish3d, sprite. They print `not implemented yet` and exit 2.
+Agents call this contract and read API.md; they do not read the modules.
+"""
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+OUT = HERE / "out"
+STUBS = ("source", "provenance", "polish3d", "sprite")
+
+
+def write_report(name, report, path=None):
+    """Write the full report as JSON; the default place is asset/out/<name>/report.json. Returns the path."""
+    path = Path(path) if path else OUT / name / "report.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=2))
+    return path
+
+
+def finish(name, issues, report, path=None):
+    """Print the one-line verdict for a list of issues, save the report, and return the exit code."""
+    report = {"command": name, "passed": not issues, "issues": issues, **report}
+    saved = write_report(name, report, path)
+    print("PASS" if not issues else f"FAIL: {issues[0]}" + (f" (+{len(issues) - 1} more, see {saved})" if len(issues) > 1 else ""))
+    return 0 if not issues else 1
+
+
+def validate(args):
+    """Check a manifest.json: schema known, every listed file present, texture hashes unchanged, entries valid."""
+    try:
+        sys.path.insert(0, str(ROOT))
+        from asset import validate as checks  # imports bpy, so this only works under scripts/blender.sh
+    except ImportError as error:
+        return finish("validate", [f"cannot import the toolkit, run through scripts/blender.sh: {error}"], {},
+                      args.report)
+    manifest = Path(args.manifest)
+    return finish("validate", checks.manifest_issues(manifest), {"manifest": str(manifest)}, args.report)
+
+
+def engine_smoke(args):
+    """Run engines/smoke.py (imports the fixtures into the engines found) and fold its report into one verdict."""
+    OUT.joinpath("engine").mkdir(parents=True, exist_ok=True)
+    command = [sys.executable, str(HERE / "engines" / "smoke.py"), "--engines", *args.engines]
+    log = OUT / "engine" / "smoke.log"
+    try:
+        run = subprocess.run(command, capture_output=True, text=True, cwd=ROOT)
+    except OSError as error:
+        return finish("engine-smoke", [f"could not start smoke.py: {error}"], {}, args.report)
+    log.write_text(run.stdout + run.stderr)
+    smoke = HERE / "out" / "engines" / "report.json"
+    try:
+        summary = json.loads(smoke.read_text()) if run.returncode in (0, 1) else None
+    except (OSError, ValueError):
+        summary = None
+    if summary is None:
+        lines = (run.stderr or run.stdout).strip().splitlines()
+        return finish("engine-smoke", [lines[-1] if lines else f"smoke.py exited {run.returncode}"],
+                      {"log": str(log)}, args.report)
+    issues = [f"{r['engine']} {r['fixture']} {r['check']}: {r['detail']}" for r in summary["rows"]
+              if r["status"] != "pass"]
+    if run.returncode and not issues:
+        issues = [f"smoke.py exited {run.returncode}"]
+    return finish("engine-smoke", issues, {"log": str(log), "smoke_report": str(smoke), "rows": summary["rows"],
+                                           "versions": summary["versions"]}, args.report)
+
+
+def not_implemented(args):
+    print("not implemented yet")
+    return 2
+
+
+def parser():
+    top = argparse.ArgumentParser(prog="cli.py", description=__doc__.split("\n\n")[0])
+    sub = top.add_subparsers(dest="command", required=True)
+    for name in STUBS:
+        sub.add_parser(name, help="not implemented yet", add_help=False).set_defaults(run=not_implemented)
+    check = sub.add_parser("validate", help="check a manifest.json")
+    check.add_argument("manifest")
+    check.add_argument("--report", help="where to write the full report")
+    check.set_defaults(run=validate)
+    engine = sub.add_parser("engine", help="engine checks").add_subparsers(dest="action", required=True)
+    smoke = engine.add_parser("smoke", help="import fixtures into Unity, Unreal and Godot and compare")
+    smoke.add_argument("--engines", nargs="*", default=["unity", "unreal", "godot"])
+    smoke.add_argument("--report", help="where to write the full report")
+    smoke.set_defaults(run=engine_smoke)
+    return top
+
+
+def main(argv):
+    # Under scripts/blender.sh the arguments follow "--"; Blender keeps its own flags before it.
+    argv = argv[argv.index("--") + 1:] if "--" in argv else argv
+    args, _ = parser().parse_known_args(argv)  # stubs ignore any further arguments
+    return args.run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

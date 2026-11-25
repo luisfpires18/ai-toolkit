@@ -1,0 +1,29 @@
+name: asset-toolkit
+on:
+  push:
+    paths: [asset/**, scripts/blender.sh, .github/workflows/asset-toolkit.yml]
+  pull_request:
+    paths: [asset/**, scripts/blender.sh, .github/workflows/asset-toolkit.yml]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      BLENDER: blender-5.2.3-linux-x64  # keep in step with TESTED_BLENDER in asset/__init__.py
+      BLENDER_SHA256: 78486c018b4443efe5e75ab54c290ed8c15abafd249b862c2c9ce2530a918eec  # download.blender.org
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/blender
+          key: ${{ env.BLENDER }}
+      - name: Download Blender
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL "https://download.blender.org/release/Blender5.2/$BLENDER.tar.xz" -o blender.tar.xz
+          echo "$BLENDER_SHA256  blender.tar.xz" | sha256sum -c
+          mkdir -p ~/blender && tar -xJf blender.tar.xz -C ~/blender --strip-components=1
+      - name: Libraries Blender loads in background mode
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libegl1 libgl1 libsm6 libxfixes3 libxi6 libxkbcommon0 libxrender1 libxxf86vm1
+      - name: Asset toolkit tests
+        run: BLENDER_BIN=~/blender/blender bash scripts/blender.sh asset/tests/run.py
