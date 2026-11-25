@@ -6,7 +6,7 @@ Shared toolkits that agents use to build game assets for the Weapons of Order ga
 |---|---|
 | `asset/` | Asset toolkit: Blender Python for 3D now (meshes, materials, baking, rigs, LODs, FBX and glTF export, validation, engine smoke tests), sprites later. Start with `asset/API.md`; details in `asset/README.md`. |
 
-`asset/cli.py` is the command line contract: `validate`, `engine smoke`, and stubs for `source`, `provenance`, `polish3d`, `sprite`. Each command prints one line, `PASS` or `FAIL: <reason>`, and writes the full report to disk.
+`asset/cli.py` is the command line contract: `validate` and `engine smoke`. Each command prints one line, `PASS` or `FAIL: <reason>`, and writes the full report to disk. Planned: source, provenance, polish3d, sprite (not built yet).
 
 ## Pin a tag in a game
 

@@ -5,7 +5,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 ## CLI (`asset/cli.py`)
 - `validate <manifest.json> [--report F]` -> PASS | FAIL: reason: manifest checks; run with `bash scripts/blender.sh asset/cli.py validate ...`
 - `engine smoke [--engines unity unreal godot] [--report F]` -> PASS | FAIL: reason: import fixtures into real engines; system Python
-- `source`, `provenance`, `polish3d`, `sprite` -> `not implemented yet`, exit 2
+Planned: source, provenance, polish3d, sprite (not built yet).
 
 ## asset (package)
 - reset_scene(force=) -> scene: factory settings, metric units; refuses in an interactive Blender

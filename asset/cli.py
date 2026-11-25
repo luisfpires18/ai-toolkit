@@ -1,11 +1,11 @@
 """Command line contract for the asset toolkit. Every command prints ONE line, `PASS` or `FAIL: <reason>`, and writes
 the full report to disk (default asset/out/<command>/report.json, or --report FILE). Exit codes: 0 PASS, 1 FAIL,
-2 usage error or command not implemented yet.
+2 usage error.
 
   bash scripts/blender.sh asset/cli.py validate <manifest.json> [--report FILE]   (needs Blender: imports bpy)
   python asset/cli.py engine smoke [--engines unity unreal godot] [--report FILE]  (system Python, no bpy)
 
-Stubs, to be built: source, provenance, polish3d, sprite. They print `not implemented yet` and exit 2.
+Planned: source, provenance, polish3d, sprite (not built yet).
 Agents call this contract and read API.md; they do not read the modules.
 """
 import argparse
@@ -17,7 +17,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = HERE / "out"
-STUBS = ("source", "provenance", "polish3d", "sprite")
 
 
 def write_report(name, report, path=None):
@@ -75,16 +74,9 @@ def engine_smoke(args):
                                            "versions": summary["versions"]}, args.report)
 
 
-def not_implemented(args):
-    print("not implemented yet")
-    return 2
-
-
 def parser():
     top = argparse.ArgumentParser(prog="cli.py", description=__doc__.split("\n\n")[0])
     sub = top.add_subparsers(dest="command", required=True)
-    for name in STUBS:
-        sub.add_parser(name, help="not implemented yet", add_help=False).set_defaults(run=not_implemented)
     check = sub.add_parser("validate", help="check a manifest.json")
     check.add_argument("manifest")
     check.add_argument("--report", help="where to write the full report")
