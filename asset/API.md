@@ -1,0 +1,126 @@
+# Asset toolkit API
+
+One line per public name: `module.function(args) -> return: purpose`. Read this, not the source. Everything runs inside Blender (`bpy`) except `cli.py engine smoke`. Units: metres, +Z up, front faces -Y. `obj` is a Blender mesh object, `arm` an armature object. A trailing `=` means the argument has a default. `import`: `from asset import geometry as geo, ...`. Each `*_issues` returns a list of strings; empty passes.
+
+## CLI (`asset/cli.py`)
+- `validate <manifest.json> [--report F]` -> PASS | FAIL: reason: manifest checks; run with `bash scripts/blender.sh asset/cli.py validate ...`
+- `engine smoke [--engines unity unreal godot] [--report F]` -> PASS | FAIL: reason: import fixtures into real engines; system Python
+Planned: source, provenance, polish3d, sprite (not built yet).
+
+## asset (package)
+- reset_scene(force=) -> scene: factory settings, metric units; refuses in an interactive Blender
+- toolkit_commit() -> str: ref of this copy (REF file, git, or "unknown")
+
+## geometry
+- box(name,size,location=) / rect(half_x,half_y) -> obj / outline: block, loft section
+- loft(name,sections,tip=) -> obj: join (z, [(x,y)..]) sections along +Z
+- lathe(name,profile,segments=) -> obj: revolve (radius,z) profile
+- mesh_object(name,verts,faces) -> obj: mesh from raw data
+- recalc_normals(obj) -> None: faces outward
+- bevel(obj,width,segments=,angle=) -> modifier: live bevel on sharp edges
+- smooth_by_angle(obj,angle=) -> None: smooth shading, sharp edges kept
+- weighted_normals(obj) -> modifier: area-weighted normals
+- triangulate(obj,quad_method=,ngon_method=) -> None: keeps corner normals
+- clean(obj,merge_distance=) -> None: merge doubles, drop loose parts
+- repeat(obj,count,offset) -> [obj]: spaced copies
+- mirror_seam(obj,axis=,tolerance=) -> obj: close a half shape across the mirror plane
+- mirror_copy(obj,axis=) -> (obj, twin): finished solid and its mirror
+- shells(obj) -> int: separate pieces
+- apply_modifiers(obj) / apply_transforms(obj) -> None: bake stack / world transform
+- pivot_to_origin(obj,point=) -> None: move pivot
+- bounds(objects) -> (min, max): world box
+- uv_unwrap(obj,angle=,margin=) -> None: smart project
+- export_copy(objects,name,collection=,triangles=) -> obj: one joined triangulated export mesh
+- batch(objects,name,collection=) -> obj: join copies, modifiers applied
+
+## carve (also re-exports boolean)
+- difference(target,cutters,solver=,keep_cutters=,check=,expect_shells=) -> target: cut; result checked
+- union(target,others,solver=,keep_others=,check=,expect_shells=) -> target: join as one solid
+- intersect(target,other,solver=,keep_other=,check=,expect_shells=) -> target: keep the shared part
+- finish_edges(obj,width,segments=,angle=,limit=,check=) -> report: bevel cut edges
+- engrave(obj,faces=,width=,depth=,border=) / emboss(...,height=) -> None: sink or raise a recess
+- engrave_profile(obj,path,width,depth,plane=,solver=,check=,surface=,floor=) -> report: groove along a 2D path
+
+## uv
+- unwrap(obj,angle=,padding=,size=,uniform=) -> None: smart project, even scale, pack (padding in pixels)
+- pack(obj,padding=,size=,rotate=,scale=) -> None: repack islands
+- texel_density(obj,size=) -> {min,max,mean,spread}: texels per metre
+- set_texel_density(obj,texels_per_metre=,size=,padding=) -> None: rescale UVs
+- uv_bounds(obj) -> (u0,v0,u1,v1) | None
+
+## materials
+- pbr(name,base_color,metallic=,roughness=,inputs=) -> material: one Principled BSDF
+- metal / leather / wood(name,base_color=,roughness=,...) -> material: procedural look
+- principled(mat) -> node | None
+- hex_color(code) -> (r,g,b): '#rrggbb' sRGB to linear
+- METALS: dict of measured linear base colours
+
+## bake
+- setup(scene=,samples=,seed=) -> None: Cycles CPU, fixed seed
+- bake_map(low,kind,out_dir,name=,high=,size=,samples=,cage_extrusion=,max_ray_distance=,cage=) -> Path: one PNG
+- bake_maps(low,maps=,high=,out_dir=,name=,size=,samples=) -> {map: Path}: several maps
+- pack_metallic_smoothness(metallic,roughness,path) -> Path: Unity layout
+- pack_orm(ao,roughness,metallic,path) -> Path: glTF/Unreal layout
+- baked_material(name,maps) -> material: driven by baked maps
+
+## render
+- studio(engine=,samples=,resolution=,transparent=,seed=) -> camera: CPU Cycles, studio world, lights
+- frame(camera,lo,hi,view=,margin=) -> None: fit box lo..hi; VIEWS: front, back, side, top, three_quarter, isometric
+- render(path) -> Path: PNG of scene camera
+- reference_views(objects,out_dir,name,views=,detail=,detail_view=) -> [Path]: named view renders
+- comparison_views(obj,out_dir,name,baked_material,views=,detail=,detail_view=) -> pairs: own vs baked material
+- detail_views(objects,out_dir,name,regions,views=,material=) -> [Path]: close crops
+- difference(first,second) -> (mean,max): channel difference of two image lists
+
+## rig
+- bone(name,head,tail,parent=,roll=,connect=,deform=,collection=) -> dict: bone as plain value
+- chain(names,points,parent=) -> [dict]: connected bones
+- mirror(bones,axis=) -> [dict]: add .R twin of every .L bone
+- armature(name,bones,collection=) -> arm: build from dicts
+- organize(arm,groups) -> None: bone collections {name: [bones]}
+- skeleton(arm,decimals=) -> [(name,parent,head,tail,roll,deform)]: stable record
+- bind(mesh,arm,weights=,max_influences=) -> None: parent with auto or scripted weights
+- weights(mesh) -> [{group: weight}]: per vertex
+
+## anim
+- clip(arm,name,keys,loop=,interpolation=) -> action: keyed clip on its own NLA track
+- clips(arm) -> [action]: in track order
+- solo(arm,action,scene=) -> context manager: play only that action
+- pose_at(arm,action,frame) -> {bone: (head,tail)}: world space
+- deformed(mesh,arm,action,frames) -> [[positions]]: skinned vertices per frame
+- frames(action,step=) -> [int]: sampled frames, last included
+- fcurves(action) -> [fcurve]: all F-curves; bone_path(data_path) -> bone | None
+
+## lod
+- lod_chain(obj,ratios=,collection=) -> [obj]: `<name>_LOD0..n`, decimated
+- deviation(source,lod) -> m: largest surface distance
+- normal_deviation(source,lod,percentile=) -> degrees
+- screen_heights(count,first=,factor=) -> [float]: Unity LOD Group heights
+
+## export
+- fbx(path,objects) / fbx_rig(path,arm,meshes) -> Path: FBX with FBX_SETTINGS / with rig and clips
+- gltf(path,objects) -> Path: GLB with GLTF_SETTINGS
+- for_engine(engine,path,objects) -> Path: "unity" | "unreal" | "godot" preset
+- provenance(generator) -> dict: generator, toolkit version, commit
+- stamp(objects,info) -> None: write info as woo_<key> custom properties
+
+## manifest
+- build(asset_id,mesh,materials,textures=,renders=,provenance=,checks=,passed=,rig=,lods=,budget=,engines=) -> dict
+- texture_entry(path,kind,relative_to=) / engine_entry(files,kinds=) / lod_entry(lods,heights=) / rig_entry(arm) -> dict
+- write(path,data) -> Path / read(path) -> dict / digest(path) -> sha256 hex
+- index(folder,entries,name=) -> Path / index_entry(data) -> dict: folder index of assets
+
+## validate (all `-> [issues]` unless noted)
+- asset_report(obj,bounds=,tolerance=,materials=,max_triangles=,closed=,shells=,interior_faces=,self_intersection=,max_ngon=) -> {check: [issues]}; passed(report) -> bool
+- mesh_issues(obj,closed=) / transform_issues(obj) / bounds_issues(obj,lo,hi,tolerance=) / shell_issues(obj,expected=)
+- interior_face_issues(obj) / ngon_issues(obj,max_sides=) / triangle_quality_issues(obj,min_angle=) / self_intersection_issues(obj,limit=,cells=)
+- budget_issues(obj,max_triangles) / material_issues(obj,required=) / pbr_issues(mat)
+- fingerprint(obj,decimals=) -> sha256 hex / stats(obj) -> dict / triangle_count(obj) -> int / shell_count(obj) -> int
+- uv_issues(obj,unit_square=) / uv_island_issues(obj,size=,padding=,max_islands=,unit_square=) / density_issues(obj,target,...) / feature_size_issues(obj,size,...) / island_count(obj) -> int
+- texture_issues(path,size=,color_space=,allow_flat=) / normal_map_issues(path,reference=,size=,obj=)
+- fbx_issues(path,obj,tolerance=) / gltf_issues(path,obj,tolerance=)
+- unreal_issues(obj) / godot_issues(obj,allow=): engine naming rules
+- manifest_issues(path) / urp_issues(data) / urp_unconsumed(data) -> [(map, why)]
+- bone_issues(arm,...) / skin_issues(mesh,arm,...) / clip_issues(arm,action,...) / fbx_rig_issues(path,arm,meshes,...) / rig_report(arm,meshes,...) -> {check: [issues]}
+- lod_issues(lods,max_deviation,max_normal_angle=,tolerance=)
+- draw_calls(objects) -> int / texture_memory(textures) -> bytes / budget(objects,textures=) -> dict / budget_report(objects,textures=,max_triangles=,max_draw_calls=,max_texture_mib=) -> {check: [issues]}
