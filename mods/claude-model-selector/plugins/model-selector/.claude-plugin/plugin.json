@@ -1,0 +1,9 @@
+{
+  "name": "model-selector",
+  "version": "0.4.0",
+  "description": "Reads each prompt before Claude starts and recommends a Claude model and effort level in a pop-up. Model picks for the first three prompts, then effort only. A model or effort you pick in the app wins at once. A side panel shows what the next request uses and what the last request used, with an on and off switch and its own pickers. On a failed output it walks you through rewind, more effort, then a handoff to a new chat. Never writes settings.",
+  "author": {
+    "name": "Ben AI"
+  },
+  "types": "./types/index.d.ts"
+}

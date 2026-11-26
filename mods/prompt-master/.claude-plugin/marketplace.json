@@ -1,0 +1,15 @@
+{
+  "name": "prompt-master",
+  "owner": {
+    "name": "Ben AI"
+  },
+  "description": "Prompt Master: a button above the prompt box that rewrites a rough draft into a clear, complete prompt",
+  "plugins": [
+    {
+      "name": "prompt-master",
+      "source": "./",
+      "description": "A Prompt Master button above the prompt box rewrites your rough draft into a clear, complete prompt before you send it",
+      "version": "0.1.0"
+    }
+  ]
+}
