@@ -4,12 +4,17 @@ the full report to disk (default asset/out/<command>/report.json, or --report FI
 
   bash scripts/blender.sh asset/cli.py validate <manifest.json> [--report FILE]   (needs Blender: imports bpy)
   python asset/cli.py engine smoke [--engines unity unreal godot] [--report FILE]  (system Python, no bpy)
+  python asset/cli.py source <name> [--prompt P] [--yes | --free] [--blender]           (system Python, network)
+  python asset/cli.py provenance [folders...]                                            (system Python)
+  bash scripts/blender.sh asset/cli.py sprite <model> [--angles N] [--anims A B] [--frames F] [--size PX]
+  bash scripts/blender.sh asset/cli.py sprite-check <sheet.png> --frame WxH [--grid CxR]
 
-Planned: source, provenance, polish3d, sprite (not built yet).
+Planned: polish3d (not built yet).
 Agents call this contract and read API.md; they do not read the modules.
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -45,6 +50,58 @@ def validate(args):
                       args.report)
     manifest = Path(args.manifest)
     return finish("validate", checks.manifest_issues(manifest), {"manifest": str(manifest)}, args.report)
+
+
+def _source_module():
+    sys.path.insert(0, str(HERE))  # source.py is stdlib only; the asset package imports bpy
+    import source
+    return source
+
+
+def source(args):
+    """Walk Meshy, Tripo, Poly Haven CC0 for one model, or record one fetched by hand; write its assets.md row."""
+    src = _source_module()
+    processing = "Blender" if args.blender else "-"
+    if args.record:
+        if not args.licence:
+            return finish("source", ["--record needs --licence"], {}, args.report)
+        src.record(args.registry, args.name, args.record, args.licence, processing)
+        return finish("source", [], {"source": args.record}, args.report)
+    try:
+        issues, report = src.source(args.name, args.out, args.registry, args.prompt, os.environ, args.yes, args.free,
+                                    processing)
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
+        issues, report = [f"{type(error).__name__}: {error}"], {}
+    return finish("source", issues, report, args.report)
+
+
+def provenance(args):
+    """Every file under the asset folders needs an assets.md row with a source and a licence."""
+    return finish("provenance", _source_module().provenance_issues(args.registry, args.folders),
+                  {"folders": args.folders}, args.report)
+
+
+def _size(text):
+    width, _, height = text.lower().partition("x")
+    return int(width), int(height or width)
+
+
+def sprite(args):
+    """Render one sprite sheet per animation from a 3D model, then check each sheet."""
+    sys.path.insert(0, str(ROOT))
+    from asset import sprite as sheets  # imports bpy: run through scripts/blender.sh
+    made = sheets.sheets(args.model, args.out, args.angles, args.anims, args.frames, args.size, args.elevation)
+    issues = [f"{p.name}: {i}" for p in made.values() for i in sheets.sheet_issues(p, (args.size, args.size))]
+    return finish("sprite", issues, {"sheets": {k: str(v) for k, v in made.items()}, "frame": args.size,
+                                     "grid": [args.frames, args.angles]}, args.report)
+
+
+def sprite_check(args):
+    """Check a sprite sheet's frame size, grid and transparency."""
+    sys.path.insert(0, str(ROOT))
+    from asset import sprite as sheets
+    return finish("sprite-check", sheets.sheet_issues(args.sheet, _size(args.frame), args.grid and _size(args.grid)),
+                  {"sheet": args.sheet}, args.report)
 
 
 def engine_smoke(args):
@@ -86,6 +143,39 @@ def parser():
     smoke.add_argument("--engines", nargs="*", default=["unity", "unreal", "godot"])
     smoke.add_argument("--report", help="where to write the full report")
     smoke.set_defaults(run=engine_smoke)
+    get = sub.add_parser("source", help="find or generate one model and record it in assets.md")
+    get.add_argument("name")
+    get.add_argument("--prompt", help="text for Meshy or Tripo (default: the name)")
+    get.add_argument("--yes", action="store_true", help="the owner approved spending credits")
+    get.add_argument("--free", action="store_true", help="skip Meshy and Tripo")
+    get.add_argument("--blender", action="store_true", help="the asset was adjusted in Blender")
+    get.add_argument("--record", metavar="SOURCE", help="only write the row, for a model fetched by hand")
+    get.add_argument("--licence", help="licence for --record")
+    get.add_argument("--out", default="assets", help="the model goes to OUT/<name>/")
+    get.add_argument("--registry", default="assets.md")
+    get.add_argument("--report", help="where to write the full report")
+    get.set_defaults(run=source)
+    prov = sub.add_parser("provenance", help="every asset file has an assets.md row with source and licence")
+    prov.add_argument("folders", nargs="*", default=["assets"])
+    prov.add_argument("--registry", default="assets.md")
+    prov.add_argument("--report", help="where to write the full report")
+    prov.set_defaults(run=provenance)
+    draw = sub.add_parser("sprite", help="render 2D sprite sheets from a 3D model")
+    draw.add_argument("model")
+    draw.add_argument("--angles", type=int, default=8)
+    draw.add_argument("--anims", nargs="*", help="animation names (default: all)")
+    draw.add_argument("--frames", type=int, default=8, help="frames per animation")
+    draw.add_argument("--size", type=int, default=128, help="frame size in pixels")
+    draw.add_argument("--elevation", type=float, default=30.0, help="camera angle above the ground, degrees")
+    draw.add_argument("--out", default=str(OUT / "sprite"))
+    draw.add_argument("--report", help="where to write the full report")
+    draw.set_defaults(run=sprite)
+    check2d = sub.add_parser("sprite-check", help="check a sprite sheet")
+    check2d.add_argument("sheet")
+    check2d.add_argument("--frame", required=True, help="frame size, WxH or one number")
+    check2d.add_argument("--grid", help="expected columns x rows")
+    check2d.add_argument("--report", help="where to write the full report")
+    check2d.set_defaults(run=sprite_check)
     return top
 
 

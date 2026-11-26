@@ -1,11 +1,16 @@
 # Asset toolkit API
 
-One line per public name: `module.function(args) -> return: purpose`. Read this, not the source. Everything runs inside Blender (`bpy`) except `cli.py engine smoke`. Units: metres, +Z up, front faces -Y. `obj` is a Blender mesh object, `arm` an armature object. A trailing `=` means the argument has a default. `import`: `from asset import geometry as geo, ...`. Each `*_issues` returns a list of strings; empty passes.
+One line per public name: `module.function(args) -> return: purpose`. Read this, not the source. Everything runs inside Blender (`bpy`) except `cli.py engine smoke`, `source` and `provenance`. Units: metres, +Z up, front faces -Y. `obj` is a Blender mesh object, `arm` an armature object. A trailing `=` means the argument has a default. `import`: `from asset import geometry as geo, ...`. Each `*_issues` returns a list of strings; empty passes.
 
 ## CLI (`asset/cli.py`)
 - `validate <manifest.json> [--report F]` -> PASS | FAIL: reason: manifest checks; run with `bash scripts/blender.sh asset/cli.py validate ...`
 - `engine smoke [--engines unity unreal godot] [--report F]` -> PASS | FAIL: reason: import fixtures into real engines; system Python
-Planned: source, provenance, polish3d, sprite (not built yet).
+- `source <name> [--prompt P] [--yes | --free] [--blender] [--out assets] [--registry assets.md]` -> PASS | FAIL: Meshy, then Tripo, then Poly Haven CC0; writes the assets.md row; system Python, network. Paid steps stop with "needs the owner's yes" until `--yes`. No CC0 match: FAIL with a link to ask the owner.
+- `source <name> --record SOURCE --licence L [--blender]` -> PASS: only writes the row (a model the owner fetched by hand)
+- `provenance [folders=assets] [--registry assets.md]` -> PASS | FAIL: every file has a row (its name before the first dot, or a parent folder) with source and licence; skips .meta/.import/.uid and hidden files
+- `sprite <model> [--angles 8] [--anims A B] [--frames 8] [--size 128] [--elevation 30] [--out D]` -> PASS | FAIL: one sheet per clip, row per angle, column per frame, then sprite-check; run through `scripts/blender.sh`
+- `sprite-check <sheet.png> --frame WxH [--grid CxR]` -> PASS | FAIL: frame size, grid, transparency, empty or clipped frames; run through `scripts/blender.sh`
+Planned: polish3d (not built yet).
 
 ## asset (package)
 - reset_scene(force=) -> scene: factory settings, metric units; refuses in an interactive Blender
@@ -71,6 +76,19 @@ Planned: source, provenance, polish3d, sprite (not built yet).
 - comparison_views(obj,out_dir,name,baked_material,views=,detail=,detail_view=) -> pairs: own vs baked material
 - detail_views(objects,out_dir,name,regions,views=,material=) -> [Path]: close crops
 - difference(first,second) -> (mean,max): channel difference of two image lists
+
+## sprite
+- load(model) -> [mesh objects]: empty scene, import .glb/.gltf/.fbx or open .blend
+- clips(names=) -> [action]: all actions, or one per name (exact, else substring)
+- play(action) -> None: only this action plays, NLA muted
+- sheets(model,out_dir,angles=,anims=,count=,size=,elevation=,samples=) -> {clip: Path}: transparent PNG sheets, shared framing
+- sheet_issues(path,frame,grid=) -> [issues]
+
+## source (system Python, stdlib; `import source` from asset/, or `from asset import source` in Blender)
+- source(name,out,registry,prompt=,env=,yes=,free=,processing=) -> (issues, report)
+- record(registry,name,source,licence,processing=) -> None: write or update a row, keep its Issue
+- rows(registry) -> [dict]: Name, Source, Processing, Licence, Issue
+- provenance_issues(registry,folders) -> [issues]
 
 ## rig
 - bone(name,head,tail,parent=,roll=,connect=,deform=,collection=) -> dict: bone as plain value
