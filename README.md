@@ -23,3 +23,12 @@ bash scripts/blender.sh asset/tests/run.py -k lod       # tests matching a name
 ```
 
 CI (`.github/workflows/asset-toolkit.yml`) runs the same command on Linux. The engine smoke test needs Unity, Unreal and Godot installed, so it does not run in CI: `python asset/cli.py engine smoke`.
+
+## Claude mods
+`mods/` holds the Claude desktop mods; `.claude-plugin/marketplace.json` makes this repository the `ai-toolkits` marketplace. Install on any PC:
+
+```bash
+claude plugin marketplace add luisfpires18/ai-toolkits
+claude plugin install <name>@ai-toolkits
+```
+Update: push here, then `claude plugin marketplace update ai-toolkits` on each PC.

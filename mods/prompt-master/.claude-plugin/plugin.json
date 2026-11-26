@@ -1,0 +1,6 @@
+{
+  "name": "prompt-master",
+  "version": "0.1.0",
+  "description": "A Prompt Master button above the prompt box rewrites your rough draft into a clear, complete prompt before you send it",
+  "types": "./types/index.d.ts"
+}
