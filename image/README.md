@@ -15,6 +15,7 @@ python -m pip install -r image/requirements.txt
 ```bash
 python image/cli.py check art/icon.png --size 64x64 --pot --alpha --max-bytes 20000
 python image/cli.py fit raw/hero.png --size 64x64 --out art/sprites --filter nearest --trim --pad
+python image/cli.py fit raw/knight.png --size 64x64 --out art/units --trim --pad --pivot bottom   # feet on the frame's bottom centre
 python image/cli.py sheet-check art/hero_walk.png --frame 32x32 --grid 3x4
 python image/examples/pixel_art.py   # makes a sprite, fits it with nearest, checks it, in image/examples/out/
 ```

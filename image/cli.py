@@ -3,7 +3,7 @@ the full report to disk (default image/out/<command>/report.json, or --report FI
 2 usage error. System Python with Pillow (image/requirements.txt); no Blender.
 
   python image/cli.py check <file> [--size WxH] [--pot] [--alpha] [--mode RGBA] [--max-bytes N] [--frame WxH]
-  python image/cli.py fit <file> --size WxH --out D [--filter lanczos|nearest] [--trim] [--pad]
+  python image/cli.py fit <file> --size WxH --out D [--filter lanczos|nearest] [--trim] [--pad [--pivot P]]
   python image/cli.py sheet-check <sheet.png> --frame WxH [--grid CxR]
 
 Agents call this contract and read API.md; they do not read the modules.
@@ -33,6 +33,17 @@ def _size(text):
         raise argparse.ArgumentTypeError(f"not WxH: {text!r}") from None
 
 
+def _pivot(text):
+    """center, bottom, bottom-left, or x,y in pixels of the output frame."""
+    if text in ops.PIVOTS:
+        return text
+    try:
+        x, y = map(float, text.split(","))
+        return x, y
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not {', '.join(ops.PIVOTS)} or x,y: {text!r}") from None
+
+
 def check_command(args):
     """Check one image against the limits given."""
     issues, facts = ops.check(args.file, args.size, args.pot, args.alpha, args.mode, args.max_bytes, args.frame)
@@ -41,7 +52,7 @@ def check_command(args):
 
 def fit_command(args):
     """Trim, scale to fit and pad one image into a new file under --out."""
-    issues, result = ops.fit(args.file, args.out, args.size, args.filter, args.trim, args.pad)
+    issues, result = ops.fit(args.file, args.out, args.size, args.filter, args.trim, args.pad, args.pivot)
     return finish("fit", issues, result, args.report)
 
 
@@ -70,7 +81,9 @@ def main(argv=None):
     fit.add_argument("--filter", choices=sorted(ops.FILTERS), default="lanczos",
                      help="nearest keeps pixel-art edges and colours; lanczos (default) for painted art")
     fit.add_argument("--trim", action="store_true", help="crop to visible pixels first")
-    fit.add_argument("--pad", action="store_true", help="centre on a transparent canvas of exactly --size")
+    fit.add_argument("--pad", action="store_true", help="pad to a transparent canvas of exactly --size")
+    fit.add_argument("--pivot", type=_pivot, help="with --pad: center (default), bottom, bottom-left, or x,y frame "
+                                                  "pixel the image's bottom centre stands on")
     fit.set_defaults(run=fit_command)
     sheet = sub.add_parser("sheet-check", help="check a sprite sheet, same issues as asset sprite-check")
     sheet.add_argument("sheet")

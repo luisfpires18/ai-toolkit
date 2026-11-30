@@ -1,9 +1,12 @@
 """Image checks and fitting with Pillow; no Blender. See API.md. Sizes are (width, height) tuples."""
+import math
 from pathlib import Path
 
 from PIL import Image
 
 FILTERS = {"nearest": Image.Resampling.NEAREST, "lanczos": Image.Resampling.LANCZOS}
+# pivot name: (frame point, image point) as fractions of width and height, origin top-left, y down
+PIVOTS = {"center": (0.5, 0.5), "bottom": (0.5, 1.0), "bottom-left": (0.0, 1.0)}
 
 
 def _open(path):
@@ -77,11 +80,25 @@ def check(path, size=None, pot=False, alpha=False, mode=None, max_bytes=None, fr
     return issues, facts
 
 
-def fit(path, out_dir, size, method="lanczos", trim=False, pad=False):
+def place(pivot, frame, image_size):
+    """(top-left offset, pivot pixel) for an image of image_size padded into frame. A named pivot puts the image's
+    same point (centre, bottom centre, bottom-left corner) on the frame's; an (x, y) pivot is a frame pixel that
+    the image's bottom centre stands on. Origin top-left, y down."""
+    (tw, th), (w, h) = frame, image_size
+    if pivot in PIVOTS:
+        fx, fy = PIVOTS[pivot]
+        return (math.floor((tw - w) * fx), math.floor((th - h) * fy)), (tw * fx, th * fy)
+    x, y = pivot
+    return (math.floor(x - w / 2), math.floor(y - h)), (x, y)
+
+
+def fit(path, out_dir, size, method="lanczos", trim=False, pad=False, pivot=None):
     """Write <out_dir>/<stem>.png: optionally trimmed to its visible pixels, scaled to fit inside size keeping the
-    aspect ratio, and optionally centred on a transparent size canvas. Never writes over the input or any existing
-    file. Returns (issues, result)."""
+    aspect ratio, and optionally padded to a transparent size canvas at pivot (default centre; see place). Never
+    writes over the input or any existing file. Returns (issues, result)."""
     src, result = Path(path), {"input": str(path)}
+    if pivot and not pad:
+        return ["--pivot needs --pad: the pivot places the image in the padded frame"], result
     dest = Path(out_dir) / f"{src.stem}.png"
     image, issue = _open(src)
     if issue:
@@ -100,11 +117,18 @@ def fit(path, out_dir, size, method="lanczos", trim=False, pad=False):
     tw, th = size
     scale = min(tw / image.width, th / image.height)
     image = image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))), FILTERS[method])
+    placed = None
     if pad:
+        pivot, (w, h) = pivot or "center", image.size
+        (x, y), point = place(pivot, size, (w, h))
+        if x < 0 or y < 0 or x + w > tw or y + h > th:
+            return [f"pivot {pivot} puts the {w}x{h} image outside the {tw}x{th} frame"], result
         canvas = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
-        canvas.paste(image, ((tw - image.width) // 2, (th - image.height) // 2))
+        canvas.paste(image, (x, y))
         image = canvas
+        placed = {"name": pivot if isinstance(pivot, str) else "pixel", "pixel": list(point),
+                  "normalized": [point[0] / tw, point[1] / th], "image_box": [x, y, x + w, y + h]}
     dest.parent.mkdir(parents=True, exist_ok=True)
     image.save(dest)
     return [], {**result, "output": str(dest), "size": list(image.size), "filter": method,
-                "trimmed_to": list(box) if box else None, "padded": pad}
+                "trimmed_to": list(box) if box else None, "padded": pad, "pivot": placed}

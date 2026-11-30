@@ -83,6 +83,26 @@ class ImageTest(unittest.TestCase):
         self.assertEqual(new, set(), "nearest must only reuse source colours")
         self.assertEqual(report["trimmed_to"], [3, 2, 17, 10])
 
+    def test_fit_pivot_places_image_and_reports_it(self):
+        # trimmed 14x8 scaled into 28x28 is 28x16; bottom-left pivot puts it on the frame's bottom edge
+        _, _, report = cli_run("fit", self.art, "--size", "28x28", "--out", self.dir / "a", "--filter", "nearest",
+                               "--trim", "--pad", "--pivot", "bottom-left")
+        self.assertEqual(report["pivot"], {"name": "bottom-left", "pixel": [0.0, 28.0], "normalized": [0.0, 1.0],
+                                           "image_box": [0, 12, 28, 28]})
+        self.assertEqual(Image.open(report["output"]).getchannel("A").getbbox(), (0, 12, 28, 28))
+        # x,y: the image's bottom centre stands on frame pixel (20, 24)
+        _, _, report = cli_run("fit", self.art, "--size", "40x40", "--out", self.dir / "b", "--filter", "nearest",
+                               "--trim", "--pad", "--pivot", "20,24")
+        self.assertEqual(report["pivot"]["normalized"], [0.5, 0.6])
+        self.assertEqual(Image.open(report["output"]).getchannel("A").getbbox(), tuple(report["pivot"]["image_box"]))
+        self.assertEqual(report["pivot"]["image_box"], [0, 1, 40, 24])
+        code, line, _ = cli_run("fit", self.art, "--size", "40x40", "--out", self.dir / "c", "--trim", "--pad",
+                                "--pivot", "5,5")
+        self.assertEqual(code, 1)
+        self.assertIn("outside the 40x40 frame", line)
+        self.assertIn("needs --pad", cli_run("fit", self.art, "--size", "8", "--out", self.dir / "d",
+                                             "--pivot", "bottom")[1])
+
     def test_fit_lanczos_blends_and_keeps_aspect(self):
         _, _, report = cli_run("fit", self.art, "--size", "40x40", "--out", self.dir / "out", "--trim")
         made = Image.open(report["output"])
