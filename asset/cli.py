@@ -2,7 +2,7 @@
 the full report to disk (default asset/out/<command>/report.json, or --report FILE). Exit codes: 0 PASS, 1 FAIL,
 2 usage error.
 
-  bash scripts/blender.sh asset/cli.py validate <manifest.json> [--report FILE]   (needs Blender: imports bpy)
+  bash scripts/blender.sh asset/cli.py validate <manifest.json> [--contract CLASS [--override FILE]] [--report FILE]   (needs Blender: imports bpy)
   python asset/cli.py engine smoke [--engines unity unreal godot] [--report FILE]  (system Python, no bpy)
   python asset/cli.py source <name> [--prompt P] [--yes | --free] [--blender]           (system Python, network)
   python asset/cli.py provenance [folders...]                                            (system Python)
@@ -51,7 +51,13 @@ def validate(args):
         return finish("validate", [f"cannot import the toolkit, run through scripts/blender.sh: {error}"], {},
                       args.report)
     manifest = Path(args.manifest)
-    return finish("validate", checks.manifest_issues(manifest), {"manifest": str(manifest)}, args.report)
+    if args.contract:
+        issues = checks.contract_issues(manifest, args.contract, args.override)
+    elif args.override:
+        issues = ["--override needs --contract"]
+    else:
+        issues = checks.manifest_issues(manifest)
+    return finish("validate", issues, {"manifest": str(manifest)}, args.report)
 
 
 def _source_module():
@@ -190,6 +196,9 @@ def parser():
     check = sub.add_parser("validate", help="check a manifest.json")
     check.add_argument("manifest")
     check.add_argument("--report", help="where to write the full report")
+    check.add_argument("--contract", help="also check against asset/contracts/classes/<class>.json "
+                       "(prop, weapon, character, building, environment)")
+    check.add_argument("--override", help="a game's JSON file replacing contract keys (needs --contract)")
     check.set_defaults(run=validate)
     engine = sub.add_parser("engine", help="engine checks").add_subparsers(dest="action", required=True)
     smoke = engine.add_parser("smoke", help="import fixtures into Unity, Unreal and Godot and compare")

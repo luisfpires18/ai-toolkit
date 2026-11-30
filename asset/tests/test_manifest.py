@@ -95,6 +95,41 @@ class Manifest(unittest.TestCase):
         index = manifest.index(self.out, entry)
         self.assertIn("the index says 999 triangles", " ".join(validate.manifest_issues(index)))
 
+    def contract(self, name="weapon", triangles=12, override=None, **extra):
+        record = self.record()
+        record["mesh"]["triangles"] = triangles
+        record.update(extra)
+        path = manifest.write(self.out / "asset.json", record)
+        game = self.out / "game.json"
+        game.write_text(json.dumps({"texture_sizes": [SIZE], "engine": None, **(override or {})}))
+        return validate.contract_issues(path, name, game)
+
+    def test_manifest_over_the_weapon_budget_names_the_budget(self):
+        issues = self.contract(triangles=9000)
+        self.assertEqual(len(issues), 1)
+        self.assertIn("9000 triangles, over the weapon budget of 3500", issues[0])
+
+    def test_manifest_game_override_raises_the_budget(self):
+        self.assertEqual(self.contract(triangles=9000, override={"max_triangles": 10000}), [])
+
+    def test_manifest_contract_reports_one_issue_per_problem(self):
+        issues = self.contract("character", override={"texture_sizes": [512], "engine": "unity"})
+        text = " | ".join(issues)
+        self.assertEqual(len(issues), 5, text)  # two textures, one LOD, no rig, no engine
+        for part in ("a character texture edge", "1 LOD(s)", "no rig", "no unity entry"):
+            self.assertIn(part, text)
+
+    def test_manifest_contract_unknown_class_and_bad_override_are_issues(self):
+        self.assertIn("no contract for class 'tank'", self.contract("tank")[0])
+        game = self.out / "bad.json"
+        game.write_text('{"max_tris": 1}')
+        path = manifest.write(self.out / "asset.json", self.record())
+        self.assertIn("must be an object using only", validate.contract_issues(path, "prop", game)[0])
+
+    def test_manifest_every_class_has_a_contract_file(self):
+        for name in ("prop", "weapon", "character", "building", "environment"):
+            self.assertEqual(validate.load_contract(name)["class"], name)
+
 
 class Urp(unittest.TestCase):
     def data(self, *maps):
