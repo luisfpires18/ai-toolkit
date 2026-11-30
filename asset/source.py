@@ -13,6 +13,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the folder that holds common/
 from common import usage  # noqa: E402
+try:
+    from . import provenance as prov
+except ImportError:  # cli.py imports this file as a top-level module, outside the asset package
+    import provenance as prov
 
 HEADER = ["Name", "Source", "Processing", "Licence", "Issue"]
 MESHY = "https://api.meshy.ai/openapi"
@@ -21,8 +25,10 @@ POLYHAVEN = "https://api.polyhaven.com"
 ELEVENLABS = "https://api.elevenlabs.io/v1"  # read-only: the subscription figures
 POLL = 10  # seconds between task polls; tests set 0
 TIMEOUT = 1800
+MODELS = {"meshy": "latest (text-to-3d preview, then refine)", "tripo": "default (text_to_model)"}
 SIDECARS = (".meta", ".import", ".uid")  # engine files that follow their asset
 BLANK = {"", "-", "?", "unknown", "tbd"}
+PAID_SOURCES = ("meshy", "tripo")  # a row whose Source starts with these needs provenance.json
 
 
 def http(url, data=None, key=None, auth="Authorization"):
@@ -153,10 +159,13 @@ def ask_links(name):
             f"https://poly.pizza/search/{query}"]
 
 
-def source(name, out, registry, prompt=None, env=None, yes=False, free=False, processing="-"):
-    """Walk the order for one model. Returns (issues, report); a row is written only on success."""
+def source(name, out, registry, prompt=None, env=None, yes=False, free=False, processing="-", only=None):
+    """Walk the order for one model (only="meshy" or "tripo": that paid provider alone, then Poly Haven).
+    Returns (issues, report); a row and provenance.json are written only on success."""
     env, target, log = env or {}, Path(out) / name, []
     for label, variable, provider, balance, make, licence in () if free else PAID:
+        if only and only != provider:
+            continue
         cost = usage.price(provider)["cost"]
         key = env.get(variable)
         if not key:
@@ -180,6 +189,8 @@ def source(name, out, registry, prompt=None, env=None, yes=False, free=False, pr
             actual = None
         usage.settle(entry, actual, task_id)
         record(registry, name, label, licence, processing)
+        prov.write(target, provider, MODELS[provider], task_id, prompt or name, licence, cost, actual,
+                   usage.price(provider)["unit"])
         return [], {"log": log, "file": str(path), "source": label}
     found = polyhaven_find(name)
     if found:
@@ -227,20 +238,28 @@ def record(registry, name, source, licence, processing="-"):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def record_provenance(out, name, provider, task_id=None, prompt=None, model=None, licence="", env=None):
+    """provenance.json for a model made through an MCP call; the cost comes from the usage ledger line with this task
+    id (null when there is none). Returns the path."""
+    estimated, actual = prov.ledger_cost(usage.entries(env), provider, task_id)
+    return prov.write(Path(out) / name, provider, model or MODELS[provider], task_id, prompt, licence, estimated,
+                      actual, usage.price(provider)["unit"])
+
+
 def provenance_issues(registry, folders):
     """Every file under folders needs a row (its name before the first dot, or a parent folder's) with a source and
     a licence. Engine sidecars (.meta, .import, .uid) and hidden files are skipped."""
     if not Path(registry).exists():
         return [f"no registry: {registry}"]
     table = {r["Name"].lower(): r for r in rows(registry)}
-    issues = []
+    issues, unproven = [], set()
     for folder in map(Path, folders):
         if not folder.is_dir():
             issues.append(f"no such folder: {folder}")
             continue
         for path in sorted(p for p in folder.rglob("*") if p.is_file()):
             relative = path.relative_to(folder)
-            if path.suffix in SIDECARS or any(part.startswith(".") for part in relative.parts):
+            if path.suffix in SIDECARS or path.name == prov.NAME or any(part.startswith(".") for part in relative.parts):
                 continue
             keys = [path.name.split(".")[0], *reversed(relative.parent.parts)]
             row = next((table[k.lower()] for k in keys if k.lower() in table), None)
@@ -248,4 +267,8 @@ def provenance_issues(registry, folders):
                 issues.append(f"no assets.md row: {path.as_posix()}")
             elif row["Source"].lower() in BLANK or row["Licence"].lower() in BLANK:
                 issues.append(f"row {row['Name']} lacks a source or licence: {path.as_posix()}")
+            elif row["Source"].lower().startswith(PAID_SOURCES) and row["Name"] not in unproven and not any(
+                    (d / prov.NAME).exists() for d in (path.parent, folder / row["Name"])):
+                unproven.add(row["Name"])  # one line per row, not per file
+                issues.append(f"{row['Source']} row {row['Name']} has no {prov.NAME}: {path.as_posix()}")
     return issues

@@ -130,6 +130,61 @@ class SourceTest(unittest.TestCase):
         self.assertIn("no API: check the provider's page", text)
         self.assertIn("FAIL: meshy: this machine's estimated 30", text)
 
+    def test_source_meshy_run_writes_provenance_json(self):
+        prompt = "low poly oak tree"
+        self.run_source(Net(), env={"MESHY_API_KEY": "secret-key"}, yes=True, prompt=prompt)
+        data = json.loads((self.dir / "assets/Tree_Oak/provenance.json").read_text())
+        self.assertEqual((data["provider"], data["task_id"], data["prompt"], data["licence"]),
+                         ("meshy", "ref", prompt, "Meshy terms"))
+        self.assertEqual((data["estimated_cost"], data["actual_cost"], data["unit"]), (30, 30, "credits"))
+        self.assertIn("latest", data["model_version"])
+        self.assertRegex(data["date"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertRegex(data["toolkit"], r"^\d+\.\d+\.\d+")
+        self.assertEqual((data["file"], len(data["sha256"])), ("Tree_Oak.glb", 64))
+        self.assertNotIn("secret-key", json.dumps(data))
+
+    def test_source_provider_picks_one_and_keeps_default_order(self):
+        net = Net()
+        keys = {"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}
+        _, report = self.run_source(net, env=keys, yes=True, only="tripo")
+        self.assertEqual(report["source"], "Tripo AI")
+        self.assertFalse(any("text-to-3d" in c for c in net.calls))
+        self.assertEqual(json.loads((self.dir / "assets/Tree_Oak/provenance.json").read_text())["provider"], "tripo")
+        _, report = self.run_source(Net(), name="Rock", env=keys, yes=True)
+        self.assertEqual(report["source"], "MeshyAI")
+
+    def test_source_free_run_writes_no_provenance_json(self):
+        self.run_source(Net(), env={})
+        self.assertFalse((self.dir / "assets/Tree_Oak/provenance.json").exists())
+
+    def cli(self, *argv):
+        spec = importlib.util.spec_from_file_location("asset_cli", Path(src.__file__).parent / "cli.py")
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        with redirect_stdout(io.StringIO()):
+            return cli.main(["source", *argv, "--out", str(self.dir / "assets"), "--registry", str(self.registry)])
+
+    def test_source_record_provider_writes_provenance_with_ledger_cost(self):
+        entry = usage.log_call("tripo", 1, 1)
+        usage.settle(entry, 2, "X")
+        code = self.cli("Orc", "--record", "Tripo AI", "--licence", "Tripo terms", "--provider", "tripo",
+                        "--task-id", "X", "--prompt", "an orc", "--model", "v3.0")
+        data = json.loads((self.dir / "assets/Orc/provenance.json").read_text())
+        self.assertEqual(code, 0)
+        self.assertEqual((data["provider"], data["task_id"], data["prompt"], data["model_version"]),
+                         ("tripo", "X", "an orc", "v3.0"))
+        self.assertEqual((data["estimated_cost"], data["actual_cost"], data["licence"]), (1, 2, "Tripo terms"))
+        self.assertEqual(src.rows(self.registry)[0]["Source"], "Tripo AI")
+
+    def test_source_record_without_ledger_line_has_null_cost(self):
+        self.cli("Orc", "--record", "Tripo AI", "--licence", "Tripo terms", "--provider", "tripo", "--task-id", "Y")
+        data = json.loads((self.dir / "assets/Orc/provenance.json").read_text())
+        self.assertEqual((data["estimated_cost"], data["actual_cost"], data["prompt"]), (None, None, None))
+
+    def test_source_record_task_id_needs_provider(self):
+        self.assertEqual(self.cli("Orc", "--record", "Tripo AI", "--licence", "x", "--task-id", "Y"), 1)
+        self.assertFalse((self.dir / "assets/Orc").exists())
+
     def test_tripo_when_meshy_is_out_of_credits(self):
         issues, report = self.run_source(Net(meshy=0), env={"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}, yes=True)
         self.assertEqual((issues, report["source"]), ([], "Tripo AI"))
@@ -178,11 +233,19 @@ class ProvenanceTest(unittest.TestCase):
         src.record(registry, "Tree_Oak", "MeshyAI", "Meshy terms")
         src.record(registry, "Rock", "Free asset", "?")
         issues = src.provenance_issues(registry, [root / "assets"])
-        self.assertEqual(len(issues), 2, issues)
+        self.assertEqual(len(issues), 3, issues)
         self.assertIn("Lamp.glb", issues[0])
         self.assertIn("lacks a source or licence", issues[1])
+        self.assertIn("MeshyAI row Tree_Oak has no provenance.json", issues[2])
         src.record(registry, "Rock", "Free asset (Poly Haven: rock)", "CC0")
         src.record(registry, "Lamp", "MeshyAI", "Meshy terms")
+        issues = src.provenance_issues(registry, [root / "assets"])  # paid rows without provenance.json
+        self.assertEqual(len(issues), 2, issues)
+        self.assertTrue(all("has no provenance.json" in i for i in issues))
+        self.assertTrue(any("Tree_Oak" in i for i in issues) and any("Lamp" in i for i in issues))
+        (root / "assets/Tree_Oak/provenance.json").write_text("{}")  # not a file that needs its own row
+        (root / "assets/Lamp").mkdir()
+        (root / "assets/Lamp/provenance.json").write_text("{}")
         self.assertEqual(src.provenance_issues(registry, [root / "assets"]), [])
         self.assertEqual(src.provenance_issues(root / "none.md", [root]), [f"no registry: {root / 'none.md'}"])
 

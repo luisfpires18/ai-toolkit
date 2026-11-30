@@ -4,7 +4,7 @@ the full report to disk (default asset/out/<command>/report.json, or --report FI
 
   bash scripts/blender.sh asset/cli.py validate <manifest.json> [--contract CLASS [--override FILE]] [--report FILE]   (needs Blender: imports bpy)
   python asset/cli.py engine smoke [--engines unity unreal godot] [--report FILE]  (system Python, no bpy)
-  python asset/cli.py source <name> [--prompt P] [--yes | --free] [--blender]           (system Python, network)
+  python asset/cli.py source <name> [--prompt P] [--yes | --free] [--blender] [--provider meshy|tripo]   (system Python, network)
   python asset/cli.py provenance [folders...]                                            (system Python)
   python asset/cli.py usage [--report FILE]      (system Python; prints one line per provider, then the verdict)
   bash scripts/blender.sh asset/cli.py sprite <model> [--angles N] [--anims A B] [--frames F] [--size PX]
@@ -73,11 +73,17 @@ def source(args):
     if args.record:
         if not args.licence:
             return finish("source", ["--record needs --licence"], {}, args.report)
+        if not args.provider and (args.task_id or args.model):
+            return finish("source", ["--task-id and --model need --provider"], {}, args.report)
         src.record(args.registry, args.name, args.record, args.licence, processing)
-        return finish("source", [], {"source": args.record}, args.report)
+        report = {"source": args.record}
+        if args.provider:  # a model made through the Meshy or Tripo MCP
+            report["provenance"] = str(src.record_provenance(args.out, args.name, args.provider, args.task_id,
+                                                             args.prompt, args.model, args.licence))
+        return finish("source", [], report, args.report)
     try:
         issues, report = src.source(args.name, args.out, args.registry, args.prompt, os.environ, args.yes, args.free,
-                                    processing)
+                                    processing, args.provider)
     except (OSError, ValueError, KeyError, RuntimeError) as error:
         issues, report = [f"{type(error).__name__}: {error}"], {}
     return finish("source", issues, report, args.report)
@@ -213,6 +219,10 @@ def parser():
     get.add_argument("--blender", action="store_true", help="the asset was adjusted in Blender")
     get.add_argument("--record", metavar="SOURCE", help="only write the row, for a model fetched by hand")
     get.add_argument("--licence", help="licence for --record")
+    get.add_argument("--provider", choices=["meshy", "tripo"], help="use only this paid provider; with --record, "
+                     "the one that made the model (writes provenance.json)")
+    get.add_argument("--task-id", help="provider task id for --record --provider")
+    get.add_argument("--model", help="model version for --record --provider")
     get.add_argument("--out", default="assets", help="the model goes to OUT/<name>/")
     get.add_argument("--registry", default="assets.md")
     get.add_argument("--report", help="where to write the full report")
