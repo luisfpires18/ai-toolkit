@@ -107,7 +107,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - skeleton(arm,decimals=) -> [(name,parent,head,tail,roll,deform)]: stable record
 - bind(mesh,arm,weights=,max_influences=) -> None: parent with auto or scripted weights
 - weights(mesh) -> [{group: weight}]: per vertex
-- examples/rigs.py: humanoid_bones() / quadruped_bones() -> [dict] and humanoid(name=) / quadruped(name=) -> arm, passing their contracts
+- examples/rigs.py: humanoid_bones() / quadruped_bones() -> [dict] and humanoid(name=) / quadruped(name=) -> arm, passing their contracts; walk(arm,name=,loop=,length=) -> action: 24-frame walk in place on a humanoid(), the test clip for retargeting
 
 ## anim
 - clip(arm,name,keys,loop=,interpolation=) -> action: keyed clip on its own NLA track
@@ -117,6 +117,8 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - deformed(mesh,arm,action,frames) -> [[positions]]: skinned vertices per frame
 - frames(action,step=) -> [int]: sampled frames, last included
 - fcurves(action) -> [fcurve]: all F-curves; bone_path(data_path) -> bone | None
+- contract_bone_map(source_arm,type) -> {name: name}: source bones the rig contract names, for a source that uses the contract's names
+- retarget(source_arm,target_arm,bone_map,suffix=) -> {clips, unmapped_source, unmapped_target}: every source clip baked onto the target as `<clip>@<target>`; world-space rotation deltas per mapped bone, root translation scaled by rest height; frame range and woo_loop kept; ValueError on bad maps
 
 ## lod
 - lod_chain(obj,ratios=,collection=) -> [obj]: `<name>_LOD0..n`, decimated

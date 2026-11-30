@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from asset import reset_scene, rig, validate  # noqa: E402
+from asset import anim, reset_scene, rig, validate  # noqa: E402
 
 
 def humanoid_bones():
@@ -52,6 +52,29 @@ def humanoid(name="Humanoid"):
 
 def quadruped(name="Quadruped"):
     return rig.armature(name, quadruped_bones())
+
+
+def walk(arm, name="walk", loop=True, length=24):
+    """A walk in place on a humanoid(): hips bob twice a cycle, legs and arms swing in opposition, knees bend on the
+    back swing. Keys frames 1..length+1 every length/4 frames, the last pose equal to the first. Test clip for
+    retargeting and the animation checks; returns the action."""
+    from math import pi, sin
+
+    def keys(amplitude, phase=0.0, bend=0.0):
+        out = []
+        for i in range(5):
+            angle = 2 * pi * i / 4 + phase
+            x = amplitude * sin(angle) + bend * max(0.0, sin(angle + pi / 2))
+            out.append((1 + i * length // 4, {"rotation": (x, 0, 0)}))
+        return out
+
+    table = {"Hips": [(1 + i * length // 4, {"location": (0, 0.02 * abs(sin(pi * i / 2)), 0)}) for i in range(5)]}
+    for side, sign in (("Left", 1), ("Right", -1)):
+        phase = 0.0 if sign > 0 else pi
+        table[f"{side}UpLeg"] = keys(0.45, phase)
+        table[f"{side}Leg"] = keys(0.0, phase, bend=-0.6)
+        table[f"{side}Arm"] = keys(0.3, phase + pi)
+    return anim.clip(arm, name, table, loop=loop)
 
 
 def main():
