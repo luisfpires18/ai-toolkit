@@ -4,9 +4,24 @@ Shared toolkits that agents use to build game assets for the Weapons of Order ga
 
 | Folder | What it is |
 |---|---|
-| `asset/` | Asset toolkit: Blender Python for 3D now (meshes, materials, baking, rigs, LODs, FBX and glTF export, validation, engine smoke tests), sprites later. Start with `asset/API.md`; details in `asset/README.md`. |
+| `asset/` | Asset toolkit: Blender Python for 3D (meshes, materials, baking, rigs, LODs, FBX and glTF export, validation, engine smoke tests), sourcing with provenance, and 2D sprite sheets. Start with `asset/API.md`; details in `asset/README.md`; history in `asset/CHANGELOG.md`. |
+| `audio/`, `image/`, `video/` | Planned toolkits, not built yet. |
+| `common/` | Planned: code shared between toolkits, not built yet. |
+| `mods/` | Claude desktop mods; see "Claude mods" below. |
+| `scripts/` | Shared scripts, such as `scripts/blender.sh`. |
 
-`asset/cli.py` is the command line contract: `validate` and `engine smoke`. Each command prints one line, `PASS` or `FAIL: <reason>`, and writes the full report to disk. Planned: source, provenance, polish3d, sprite (not built yet).
+## Toolkit contract
+
+Every toolkit in this repository has:
+
+- `README.md`: what it is, how to run it, what is verified and what is not.
+- `API.md`: one line per public name and per CLI command and flag. Agents read this, not the modules.
+- `cli.py`: the command line. Each command prints one line, `PASS` or `FAIL: <reason>`, and writes the full report as JSON (default `<toolkit>/out/<command>/report.json`, or `--report FILE`). Exit codes: 0 PASS, 1 FAIL, 2 usage error (an unknown flag included).
+- `tests/`: run with one command; CI runs it.
+- `examples/`: scripts that show the intended use.
+- Releases: tags `<toolkit>-vX.Y.Z`, with `<toolkit>/CHANGELOG.md` listing every tag and the version in code equal to the newest entry.
+
+`asset/cli.py` commands, all built: `validate`, `engine smoke`, `source`, `provenance`, `sprite`, `sprite-check`. Planned items are listed only in `asset/README.md`, "Supported today and planned".
 
 ## Pin a tag in a game
 

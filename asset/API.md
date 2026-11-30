@@ -5,12 +5,11 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 ## CLI (`asset/cli.py`)
 - `validate <manifest.json> [--report F]` -> PASS | FAIL: reason: manifest checks; run with `bash scripts/blender.sh asset/cli.py validate ...`
 - `engine smoke [--engines unity unreal godot] [--report F]` -> PASS | FAIL: reason: import fixtures into real engines; system Python
-- `source <name> [--prompt P] [--yes | --free] [--blender] [--out assets] [--registry assets.md]` -> PASS | FAIL: Meshy, then Tripo, then Poly Haven CC0; writes the assets.md row; system Python, network. Paid steps stop with "needs the owner's yes" until `--yes`. No CC0 match: FAIL with a link to ask the owner.
-- `source <name> --record SOURCE --licence L [--blender]` -> PASS: only writes the row (a model the owner fetched by hand)
-- `provenance [folders=assets] [--registry assets.md]` -> PASS | FAIL: every file has a row (its name before the first dot, or a parent folder) with source and licence; skips .meta/.import/.uid and hidden files
-- `sprite <model> [--angles 8] [--anims A B] [--frames 8] [--size 128] [--elevation 30] [--out D]` -> PASS | FAIL: one sheet per clip, row per angle, column per frame, then sprite-check; run through `scripts/blender.sh`
-- `sprite-check <sheet.png> --frame WxH [--grid CxR]` -> PASS | FAIL: frame size, grid, transparency, empty or clipped frames; run through `scripts/blender.sh`
-Planned: polish3d (not built yet).
+- `source <name> [--prompt P] [--yes | --free] [--blender] [--out assets] [--registry assets.md] [--report F]` -> PASS | FAIL: Meshy, then Tripo, then Poly Haven CC0; writes the assets.md row; system Python, network. Paid steps stop with "needs the owner's yes" until `--yes`. No CC0 match: FAIL with a link to ask the owner.
+- `source <name> --record SOURCE --licence L [--blender] [--registry assets.md] [--report F]` -> PASS: only writes the row (a model the owner fetched by hand)
+- `provenance [folders=assets] [--registry assets.md] [--report F]` -> PASS | FAIL: every file has a row (its name before the first dot, or a parent folder) with source and licence; skips .meta/.import/.uid and hidden files
+- `sprite <model> [--angles 8] [--anims A B] [--frames 8] [--size 128] [--elevation 30] [--out D] [--report F]` -> PASS | FAIL: one sheet per clip, row per angle, column per frame, then sprite-check; run through `scripts/blender.sh`
+- `sprite-check <sheet.png> --frame WxH [--grid CxR] [--report F]` -> PASS | FAIL: frame size, grid, transparency, empty or clipped frames; run through `scripts/blender.sh`
 
 ## asset (package)
 - reset_scene(force=) -> scene: factory settings, metric units; refuses in an interactive Blender

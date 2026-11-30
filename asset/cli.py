@@ -9,7 +9,6 @@ the full report to disk (default asset/out/<command>/report.json, or --report FI
   bash scripts/blender.sh asset/cli.py sprite <model> [--angles N] [--anims A B] [--frames F] [--size PX]
   bash scripts/blender.sh asset/cli.py sprite-check <sheet.png> --frame WxH [--grid CxR]
 
-Planned: polish3d (not built yet).
 Agents call this contract and read API.md; they do not read the modules.
 """
 import argparse
@@ -182,7 +181,7 @@ def parser():
 def main(argv):
     # Under scripts/blender.sh the arguments follow "--"; Blender keeps its own flags before it.
     argv = argv[argv.index("--") + 1:] if "--" in argv else argv
-    args, _ = parser().parse_known_args(argv)  # stubs ignore any further arguments
+    args = parser().parse_args(argv)  # an unknown flag exits 2 with argparse's error
     return args.run(args)
 
 
