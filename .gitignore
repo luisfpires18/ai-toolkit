@@ -5,3 +5,5 @@ mods/**/.claude/
 asset/examples/out/
 audio/out/
 audio/examples/out/
+image/out/
+image/examples/out/

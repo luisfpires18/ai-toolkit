@@ -1,0 +1,87 @@
+"""Command line contract for the image toolkit. Every command prints ONE line, `PASS` or `FAIL: <reason>`, and writes
+the full report to disk (default image/out/<command>/report.json, or --report FILE). Exit codes: 0 PASS, 1 FAIL,
+2 usage error. System Python with Pillow (image/requirements.txt); no Blender.
+
+  python image/cli.py check <file> [--size WxH] [--pot] [--alpha] [--mode RGBA] [--max-bytes N] [--frame WxH]
+  python image/cli.py fit <file> --size WxH --out D [--filter lanczos|nearest] [--trim] [--pad]
+  python image/cli.py sheet-check <sheet.png> --frame WxH [--grid CxR]
+
+Agents call this contract and read API.md; they do not read the modules.
+"""
+import argparse
+import functools
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+OUT = HERE / "out"
+
+sys.path.insert(0, str(ROOT))  # the folder that holds image/ and common/
+from common import report  # noqa: E402
+from image import ops  # noqa: E402
+
+finish = functools.partial(report.finish, out=OUT)  # default report: image/out/<command>/report.json
+
+
+def _size(text):
+    """WxH or one number for a square, as asset/cli.py reads --frame."""
+    width, _, height = text.lower().partition("x")
+    try:
+        return int(width), int(height or width)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not WxH: {text!r}") from None
+
+
+def check_command(args):
+    """Check one image against the limits given."""
+    issues, facts = ops.check(args.file, args.size, args.pot, args.alpha, args.mode, args.max_bytes, args.frame)
+    return finish("check", issues, facts, args.report)
+
+
+def fit_command(args):
+    """Trim, scale to fit and pad one image into a new file under --out."""
+    issues, result = ops.fit(args.file, args.out, args.size, args.filter, args.trim, args.pad)
+    return finish("fit", issues, result, args.report)
+
+
+def sheet_check_command(args):
+    """Check a sprite sheet's frame size, grid and transparency, like asset `sprite-check`."""
+    return finish("sheet-check", ops.sheet_issues(args.sheet, args.frame, args.grid), {"sheet": args.sheet},
+                  args.report)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="image/cli.py", description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    check = sub.add_parser("check", help="size, power of two, alpha, empty or clipped frames, colour mode, bytes")
+    check.add_argument("file")
+    check.add_argument("--size", type=_size, help="exact size, WxH")
+    check.add_argument("--pot", action="store_true", help="each side a power of two")
+    check.add_argument("--alpha", action="store_true", help="has an alpha channel")
+    check.add_argument("--mode", help="Pillow colour mode, e.g. RGBA, RGB, P, L")
+    check.add_argument("--max-bytes", type=int, help="largest file size in bytes")
+    check.add_argument("--frame", type=_size, help="frame size, WxH: each frame non-empty and off its edge")
+    check.set_defaults(run=check_command)
+    fit = sub.add_parser("fit", help="trim, scale to fit and pad into a new file; never overwrites")
+    fit.add_argument("file")
+    fit.add_argument("--size", type=_size, required=True, help="target, WxH: the image fits inside it")
+    fit.add_argument("--out", required=True, help="folder for the new <stem>.png; not the input's own file")
+    fit.add_argument("--filter", choices=sorted(ops.FILTERS), default="lanczos",
+                     help="nearest keeps pixel-art edges and colours; lanczos (default) for painted art")
+    fit.add_argument("--trim", action="store_true", help="crop to visible pixels first")
+    fit.add_argument("--pad", action="store_true", help="centre on a transparent canvas of exactly --size")
+    fit.set_defaults(run=fit_command)
+    sheet = sub.add_parser("sheet-check", help="check a sprite sheet, same issues as asset sprite-check")
+    sheet.add_argument("sheet")
+    sheet.add_argument("--frame", type=_size, required=True, help="frame size, WxH or one number")
+    sheet.add_argument("--grid", type=_size, help="expected columns x rows")
+    sheet.set_defaults(run=sheet_check_command)
+    for command in (check, fit, sheet):
+        command.add_argument("--report", help="where to write the full report")
+    args = parser.parse_args(argv)
+    return args.run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

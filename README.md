@@ -6,7 +6,8 @@ Shared toolkits that agents use to build game assets for the Weapons of Order ga
 |---|---|
 | `asset/` | Asset toolkit: Blender Python for 3D (meshes, materials, baking, rigs, LODs, FBX and glTF export, validation, engine smoke tests), sourcing with provenance, and 2D sprite sheets. Start with `asset/API.md`; details in `asset/README.md`; history in `asset/CHANGELOG.md`. |
 | `audio/` | Audio toolkit: FFmpeg processing per category profile (sfx, ui, voice, music, ambience), validation and `manifest.json`. Start with `audio/API.md`; details in `audio/README.md`. |
-| `image/`, `video/` | Planned toolkits, not built yet. |
+| `image/` | Image toolkit: checks, fit (trim, scale, pad) and sprite-sheet check for 2D PNG art in system Python with Pillow, no Blender. Start with `image/API.md`; details in `image/README.md`. |
+| `video/` | Planned toolkit, not built yet. |
 | `common/` | Code shared between toolkits: `report.py` (PASS/FAIL line and JSON report), `usage.py` (provider usage ledger). |
 | `mods/` | Claude desktop mods; see "Claude mods" below. |
 | `scripts/` | Shared scripts, such as `scripts/blender.sh`. |
@@ -45,6 +46,12 @@ The audio toolkit needs `ffmpeg` and `ffprobe` on `PATH`; its tests skip with a 
 ```bash
 python -m unittest discover -s audio/tests
 python -m unittest discover -s common/tests
+```
+
+The image toolkit needs Pillow (`python -m pip install -r image/requirements.txt`) and no Blender. CI (`.github/workflows/image-toolkit.yml`) runs:
+
+```bash
+python -m unittest discover -s image/tests
 ```
 
 ## One Blender at a time
