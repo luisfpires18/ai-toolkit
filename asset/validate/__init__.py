@@ -26,7 +26,10 @@ from .intersection import (
     DEFAULT_INTERSECTION_LIMIT, self_intersection_issues, _triangles_cross, _anticlockwise, _shared_area, _flatten,
     _inside,
 )
-from .rigs import bone_issues, skin_issues, _pose_distance, clip_issues, _base, fbx_rig_issues, rig_report
+from .rigs import (
+    bone_issues, skin_issues, _pose_distance, clip_issues, _base, fbx_rig_issues, rig_report, RIG_CONTRACTS, rig_contract,
+    rig_contract_issues,
+)
 from .fbx import FBX_AXES, _to_blender, _pair_up, _normal_issues, fbx_issues
 from .reports import (
     asset_report, passed, lod_issues, draw_calls, COMPRESSED_BPP, MIPS, texture_memory, budget, budget_report,

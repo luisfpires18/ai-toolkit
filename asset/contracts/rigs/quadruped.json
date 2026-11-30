@@ -1,0 +1,133 @@
+{
+  "type": "quadruped",
+  "description": "The woo-rts generic four-legged mount base (blender_mount_base.py): Body (loins, the root) -> Chest -> Neck -> Head, Tail off Body, four legs Upper -> Lower -> Foot (front off Chest, back off Body). Saddle and other extra bones are allowed, not required.",
+  "names": {
+    "toolkit": "contract names as listed",
+    "owner": "contract names as listed",
+    "woo-rts": "contract names as listed (the mount base); the Horse preset (Quaternius) uses its own names and is not covered",
+    "meshy": "not mapped: the meshyrig bone list is unverified (asset/docs/animation-sources.md)"
+  },
+  "roll_tolerance": 0.001,
+  "why_unmapped": "Unity Humanoid and Godot SkeletonProfileHumanoid are humanoid-only; a quadruped imports as a Generic rig (Unity) or with no profile (Godot)",
+  "bones": [
+    {
+      "name": "Body",
+      "parent": null,
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "Chest",
+      "parent": "Body",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "Tail",
+      "parent": "Body",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegFL_Upper",
+      "parent": "Chest",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegFL_Lower",
+      "parent": "LegFL_Upper",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegFL_Foot",
+      "parent": "LegFL_Lower",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegFR_Upper",
+      "parent": "Chest",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegFR_Lower",
+      "parent": "LegFR_Upper",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegFR_Foot",
+      "parent": "LegFR_Lower",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegBL_Upper",
+      "parent": "Body",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegBL_Lower",
+      "parent": "LegBL_Upper",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegBL_Foot",
+      "parent": "LegBL_Lower",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegBR_Upper",
+      "parent": "Body",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegBR_Lower",
+      "parent": "LegBR_Upper",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    },
+    {
+      "name": "LegBR_Foot",
+      "parent": "LegBR_Lower",
+      "roll": 0.0,
+      "unity": "unmapped",
+      "godot": "unmapped"
+    }
+  ]
+}
