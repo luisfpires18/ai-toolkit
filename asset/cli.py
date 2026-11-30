@@ -15,6 +15,7 @@ the full report to disk (default asset/out/<command>/report.json, or --report FI
 Agents call this contract and read API.md; they do not read the modules.
 """
 import argparse
+import functools
 import json
 import os
 import subprocess
@@ -25,21 +26,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = HERE / "out"
 
+sys.path.insert(0, str(ROOT))  # the folder that holds common/
+from common import report  # noqa: E402
 
-def write_report(name, report, path=None):
-    """Write the full report as JSON; the default place is asset/out/<name>/report.json. Returns the path."""
-    path = Path(path) if path else OUT / name / "report.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2))
-    return path
-
-
-def finish(name, issues, report, path=None):
-    """Print the one-line verdict for a list of issues, save the report, and return the exit code."""
-    report = {"command": name, "passed": not issues, "issues": issues, **report}
-    saved = write_report(name, report, path)
-    print("PASS" if not issues else f"FAIL: {issues[0]}" + (f" (+{len(issues) - 1} more, see {saved})" if len(issues) > 1 else ""))
-    return 0 if not issues else 1
+finish = functools.partial(report.finish, out=OUT)  # default report: asset/out/<command>/report.json
 
 
 def validate(args):

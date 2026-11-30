@@ -5,8 +5,9 @@ Shared toolkits that agents use to build game assets for the Weapons of Order ga
 | Folder | What it is |
 |---|---|
 | `asset/` | Asset toolkit: Blender Python for 3D (meshes, materials, baking, rigs, LODs, FBX and glTF export, validation, engine smoke tests), sourcing with provenance, and 2D sprite sheets. Start with `asset/API.md`; details in `asset/README.md`; history in `asset/CHANGELOG.md`. |
-| `audio/`, `image/`, `video/` | Planned toolkits, not built yet. |
-| `common/` | Planned: code shared between toolkits, not built yet. |
+| `audio/` | Audio toolkit: FFmpeg processing per category profile (sfx, ui, voice, music, ambience), validation and `manifest.json`. Start with `audio/API.md`; details in `audio/README.md`. |
+| `image/`, `video/` | Planned toolkits, not built yet. |
+| `common/` | Code shared between toolkits: `report.py` (PASS/FAIL line and JSON report), `usage.py` (provider usage ledger). |
 | `mods/` | Claude desktop mods; see "Claude mods" below. |
 | `scripts/` | Shared scripts, such as `scripts/blender.sh`. |
 
@@ -38,6 +39,13 @@ bash scripts/blender.sh asset/tests/run.py -k lod       # tests matching a name
 ```
 
 CI (`.github/workflows/asset-toolkit.yml`) runs the same command on Linux. The engine smoke test needs Unity, Unreal and Godot installed, so it does not run in CI: `python asset/cli.py engine smoke`.
+
+The audio toolkit needs `ffmpeg` and `ffprobe` on `PATH`; its tests skip with a message without them. CI (`.github/workflows/audio-toolkit.yml`) installs FFmpeg on Linux.
+
+```bash
+python -m unittest discover -s audio/tests
+python -m unittest discover -s common/tests
+```
 
 ## One Blender at a time
 

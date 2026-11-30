@@ -1,0 +1,19 @@
+name: audio-toolkit
+on:
+  push:
+    paths: [audio/**, common/**, .github/workflows/audio-toolkit.yml]
+  pull_request:
+    paths: [audio/**, common/**, .github/workflows/audio-toolkit.yml]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: FFmpeg
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg && ffmpeg -version | head -1
+      - name: Audio toolkit tests
+        run: python3 -m unittest discover -s audio/tests -v
+      - name: Shared report and usage tests
+        run: python3 -m unittest discover -s common/tests
+      - name: Example tones through every profile
+        run: python3 audio/examples/tones.py

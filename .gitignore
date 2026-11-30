@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 mods/**/.claude/
 asset/examples/out/
+audio/out/
+audio/examples/out/
