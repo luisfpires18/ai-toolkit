@@ -1,6 +1,6 @@
 # Asset toolkit API
 
-One line per public name: `module.function(args) -> return: purpose`. Read this, not the source. Everything runs inside Blender (`bpy`) except `cli.py engine smoke`, `source` and `provenance`. Units: metres, +Z up, front faces -Y. `obj` is a Blender mesh object, `arm` an armature object. A trailing `=` means the argument has a default. `import`: `from asset import geometry as geo, ...`. Each `*_issues` returns a list of strings; empty passes.
+One line per public name: `module.function(args) -> return: purpose`. Read this, not the source. Everything runs inside Blender (`bpy`) except `cli.py engine smoke`, `source`, `provenance` and `usage`. Units: metres, +Z up, front faces -Y. `obj` is a Blender mesh object, `arm` an armature object. A trailing `=` means the argument has a default. `import`: `from asset import geometry as geo, ...`. Each `*_issues` returns a list of strings; empty passes.
 
 ## CLI (`asset/cli.py`)
 - `validate <manifest.json> [--report F]` -> PASS | FAIL: reason: manifest checks; run with `bash scripts/blender.sh asset/cli.py validate ...`
@@ -8,6 +8,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - `source <name> [--prompt P] [--yes | --free] [--blender] [--out assets] [--registry assets.md] [--report F]` -> PASS | FAIL: Meshy, then Tripo, then Poly Haven CC0; writes the assets.md row; system Python, network. Paid steps stop with "needs the owner's yes" until `--yes`. No CC0 match: FAIL with a link to ask the owner.
 - `source <name> --record SOURCE --licence L [--blender] [--registry assets.md] [--report F]` -> PASS: only writes the row (a model the owner fetched by hand)
 - `provenance [folders=assets] [--registry assets.md] [--report F]` -> PASS | FAIL: every file has a row (its name before the first dot, or a parent folder) with source and licence; skips .meta/.import/.uid and hidden files
+- `usage [--report F]` -> PASS | FAIL: prints one line per provider (meshy, tripo, google, elevenlabs): allowance, estimated and actual spend "this machine" (the ledger), balance "account" (Google: "no API: check the provider's page"); FAIL when estimated passes the allowance; system Python, network for balances
 - `sprite <model> [--angles 8] [--anims A B] [--frames 8] [--size 128] [--elevation 30] [--out D] [--report F]` -> PASS | FAIL: one sheet per clip, row per angle, column per frame, then sprite-check; run through `scripts/blender.sh`
 - `sprite-check <sheet.png> --frame WxH [--grid CxR] [--report F]` -> PASS | FAIL: frame size, grid, transparency, empty or clipped frames; run through `scripts/blender.sh`
 
@@ -83,8 +84,16 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - sheets(model,out_dir,angles=,anims=,count=,size=,elevation=,samples=) -> {clip: Path}: transparent PNG sheets, shared framing
 - sheet_issues(path,frame,grid=) -> [issues]
 
+## common/usage.py (stdlib; ledger `${AI_TOOLKITS_STATE:-~/.ai-toolkits}/usage.jsonl`, allowances `$AI_TOOLKITS_ALLOWANCES` or `<state>/allowances.json`, owner-edited, read-only to code)
+- PRICES: provider -> cost, unit, source URL, check date (`checked` None = unverified; Tripo is a placeholder)
+- allowances(env=) -> {provider: number}; {} when no file; ValueError when malformed
+- log_call(provider,units,estimated,task_id=,repo=,issue=,env=) -> id: append a line, actual null
+- settle(id,actual=,task_id=,env=) -> None: fill actual; estimated stays
+- entries(env=), totals(env=) -> {provider: {estimated, actual}}, refusal(provider,cost,env=) -> reason | None
+- report(balances=,env=) -> (issues, rows), lines(rows) -> [text]
 ## source (system Python, stdlib; `import source` from asset/, or `from asset import source` in Blender)
-- source(name,out,registry,prompt=,env=,yes=,free=,processing=) -> (issues, report)
+- source(name,out,registry,prompt=,env=,yes=,free=,processing=) -> (issues, report): each paid call is logged in the usage ledger (estimated before, actual from the balance difference after); refused, even with yes, when it would pass the allowance
+- balances(env) -> {provider: balance or reason}: the providers' own account balances, read-only
 - record(registry,name,source,licence,processing=) -> None: write or update a row, keep its Issue
 - rows(registry) -> [dict]: Name, Source, Processing, Licence, Issue
 - provenance_issues(registry,folders) -> [issues]

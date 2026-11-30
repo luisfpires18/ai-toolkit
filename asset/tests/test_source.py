@@ -1,10 +1,17 @@
 """asset source and provenance with the network mocked: no request leaves the machine, no credit is spent."""
+import importlib.util
+import io
+import json
+import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
+from contextlib import redirect_stdout
 from unittest import mock
 
 from asset import source as src
+from common import usage
 
 POLYHAVEN = {"oak_tree_01": {"name": "Oak Tree 01", "tags": ["tree", "oak"], "categories": ["nature"]},
              "rock_02": {"name": "Rock 02", "tags": ["stone"], "categories": []}}
@@ -21,6 +28,7 @@ class Net:
         if url.endswith("/v1/balance"):
             return {"balance": self.meshy}
         if url.endswith("/v2/text-to-3d"):
+            self.meshy -= 20 if data["mode"] == "preview" else 10
             return {"result": "pre" if data["mode"] == "preview" else "ref"}
         if "/v2/text-to-3d/" in url:
             return {"status": "SUCCEEDED", "model_urls": {"glb": "https://meshy/model.glb"}}
@@ -48,6 +56,14 @@ class SourceTest(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.registry = self.dir / "assets.md"
+        patch = mock.patch.dict(os.environ, {"AI_TOOLKITS_STATE": str(self.dir / "state")})
+        patch.start()  # never the real home
+        self.addCleanup(patch.stop)
+        os.environ.pop("AI_TOOLKITS_ALLOWANCES", None)
+
+    def allow(self, **limits):
+        (self.dir / "state").mkdir(exist_ok=True)
+        (self.dir / "state" / "allowances.json").write_text(json.dumps(limits))
 
     def run_source(self, net, name="Tree_Oak", **kwargs):
         with mock.patch.object(src, "http", net.http), mock.patch.object(src, "fetch", net.fetch), \
@@ -66,6 +82,53 @@ class SourceTest(unittest.TestCase):
         self.assertEqual(issues, [])
         self.assertTrue(report["file"].endswith("Tree_Oak.glb"))
         self.assertEqual(src.rows(self.registry)[0]["Source"], "MeshyAI")
+
+    def test_meshy_run_writes_one_ledger_line(self):
+        self.run_source(Net(), env={"MESHY_API_KEY": "secret-key"}, yes=True)
+        found = usage.entries()
+        self.assertEqual(len(found), 1)
+        self.assertEqual((found[0]["provider"], found[0]["estimated"], found[0]["actual"], found[0]["task_id"]),
+                         ("meshy", 30, 30, "ref"))
+        self.assertNotIn("secret-key", usage.ledger_path().read_text())
+
+    def test_source_refuses_past_the_allowance_even_with_yes(self):
+        self.allow(meshy=50)
+        usage.log_call("meshy", 30, 30)
+        net = Net()
+        issues, _ = self.run_source(net, env={"MESHY_API_KEY": "k"}, yes=True)
+        self.assertIn("refused", issues[0])
+        self.assertIn("allowance 50", issues[0])
+        self.assertFalse(any("text-to-3d" in c for c in net.calls))
+        self.assertEqual(len(usage.entries()), 1)
+
+    def test_no_request_leaves_the_known_endpoints(self):
+        net = Net()
+        self.run_source(net, env={"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}, yes=True)
+        with mock.patch.object(src, "http", net.http):
+            src.balances({"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"})
+        allowed = (src.MESHY, src.TRIPO, src.POLYHAVEN, src.ELEVENLABS)
+        self.assertTrue(net.calls)
+        for url in [c for c in net.calls if "https://meshy/" not in c and "https://tripo/" not in c]:
+            self.assertTrue(url.startswith(allowed), url)
+        hosts = {"api.meshy.ai", "api.tripo3d.ai", "api.polyhaven.com", "api.elevenlabs.io", "sketchfab.com",
+                 "poly.pizza"}
+        for host in re.findall(r"https://([^/\"'{]+)", Path(src.__file__).read_text()):
+            self.assertIn(host, hosts)
+
+    def test_usage_command_labels_and_fails_over_allowance(self):
+        spec = importlib.util.spec_from_file_location("asset_cli", Path(src.__file__).parent / "cli.py")
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        usage.log_call("meshy", 30, 30)
+        self.allow(meshy=20)
+        report, out = self.dir / "usage.json", io.StringIO()
+        with mock.patch.object(src, "http", Net().http), redirect_stdout(out):
+            code = cli.main(["usage", "--report", str(report)])
+        text = out.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("estimated 30 (this machine)", text)
+        self.assertIn("no API: check the provider's page", text)
+        self.assertIn("FAIL: meshy: this machine's estimated 30", text)
 
     def test_tripo_when_meshy_is_out_of_credits(self):
         issues, report = self.run_source(Net(meshy=0), env={"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}, yes=True)

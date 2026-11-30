@@ -5,26 +5,31 @@ credits only with yes=True (the owner's yes). A model that is not CC0 is never d
 """
 import json
 import re
+import sys
 import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the folder that holds common/
+from common import usage  # noqa: E402
+
 HEADER = ["Name", "Source", "Processing", "Licence", "Issue"]
 MESHY = "https://api.meshy.ai/openapi"
 TRIPO = "https://api.tripo3d.ai/v2/openapi"
 POLYHAVEN = "https://api.polyhaven.com"
+ELEVENLABS = "https://api.elevenlabs.io/v1"  # read-only: the subscription figures
 POLL = 10  # seconds between task polls; tests set 0
 TIMEOUT = 1800
 SIDECARS = (".meta", ".import", ".uid")  # engine files that follow their asset
 BLANK = {"", "-", "?", "unknown", "tbd"}
 
 
-def http(url, data=None, key=None):
+def http(url, data=None, key=None, auth="Authorization"):
     """GET, or POST when data is given; returns the decoded JSON."""
     headers = {"Content-Type": "application/json", "User-Agent": "ai-toolkits-asset"}
     if key:
-        headers["Authorization"] = f"Bearer {key}"
+        headers[auth] = f"Bearer {key}" if auth == "Authorization" else key
     body = json.dumps(data).encode() if data is not None else None
     with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=60) as reply:
         return json.load(reply)
@@ -58,7 +63,7 @@ def meshy_balance(key):
 
 
 def meshy_make(prompt, out, key):
-    """Text to 3D preview, then refine (texture); returns the GLB path."""
+    """Text to 3D preview, then refine (texture); returns (the GLB path, the refine task id)."""
     def task(mode, extra):
         made = http(f"{MESHY}/v2/text-to-3d", {"mode": mode, **extra}, key)["result"]
         def poll():
@@ -67,8 +72,8 @@ def meshy_make(prompt, out, key):
             return state, got
         return made, wait(poll)
     preview, _ = task("preview", {"prompt": prompt, "ai_model": "latest"})
-    _, refined = task("refine", {"preview_task_id": preview})
-    return fetch(refined["model_urls"]["glb"], out / f"{out.name}.glb")
+    refine_id, refined = task("refine", {"preview_task_id": preview})
+    return fetch(refined["model_urls"]["glb"], out / f"{out.name}.glb"), refine_id
 
 
 def tripo_balance(key):
@@ -76,7 +81,7 @@ def tripo_balance(key):
 
 
 def tripo_make(prompt, out, key):
-    """Text to model; returns the GLB path."""
+    """Text to model; returns (the GLB path, the task id)."""
     made = http(f"{TRIPO}/task", {"type": "text_to_model", "prompt": prompt}, key)["data"]["task_id"]
     def poll():
         got = http(f"{TRIPO}/task/{made}", key=key)["data"]
@@ -84,12 +89,34 @@ def tripo_make(prompt, out, key):
                  "expired": "failed"}.get(got["status"], "")
         return state, got
     output = wait(poll)["output"]
-    return fetch(output.get("pbr_model") or output["model"], out / f"{out.name}.glb")
+    return fetch(output.get("pbr_model") or output["model"], out / f"{out.name}.glb"), made
 
 
-# label, key variable, credits one model costs (Meshy: preview 20 + refine 10; Tripo: per its pricing), balance, make
-PAID = (("MeshyAI", "MESHY_API_KEY", 30, meshy_balance, meshy_make, "Meshy terms"),
-        ("Tripo AI", "TRIPO_API_KEY", 1, tripo_balance, tripo_make, "Tripo terms"))
+def elevenlabs_balance(key):
+    """Characters left on the subscription."""
+    got = http(f"{ELEVENLABS}/user/subscription", key=key, auth="xi-api-key")
+    return got["character_limit"] - got["character_count"]
+
+
+# label, key variable, usage.PRICES provider (the cost of one model is read from that table), balance, make, licence
+PAID = (("MeshyAI", "MESHY_API_KEY", "meshy", meshy_balance, meshy_make, "Meshy terms"),
+        ("Tripo AI", "TRIPO_API_KEY", "tripo", tripo_balance, tripo_make, "Tripo terms"))
+BALANCES = {"meshy": ("MESHY_API_KEY", meshy_balance), "tripo": ("TRIPO_API_KEY", tripo_balance),
+            "elevenlabs": ("ELEVENLABS_API_KEY", elevenlabs_balance)}
+
+
+def balances(env):
+    """{provider: the provider's own account balance, or a short reason there is none}. Read-only requests."""
+    found = {}
+    for provider, (variable, read) in BALANCES.items():
+        if not env.get(variable):
+            found[provider] = f"{variable} not set"
+            continue
+        try:
+            found[provider] = read(env[variable])
+        except (OSError, ValueError, KeyError) as error:  # an unreachable account must not hide the local figures
+            found[provider] = f"unavailable ({type(error).__name__})"
+    return found
 
 
 def words(text):
@@ -129,7 +156,8 @@ def ask_links(name):
 def source(name, out, registry, prompt=None, env=None, yes=False, free=False, processing="-"):
     """Walk the order for one model. Returns (issues, report); a row is written only on success."""
     env, target, log = env or {}, Path(out) / name, []
-    for label, variable, cost, balance, make, licence in () if free else PAID:
+    for label, variable, provider, balance, make, licence in () if free else PAID:
+        cost = usage.price(provider)["cost"]
         key = env.get(variable)
         if not key:
             log.append(f"{label}: {variable} not set")
@@ -138,10 +166,19 @@ def source(name, out, registry, prompt=None, env=None, yes=False, free=False, pr
         if credits < cost:
             log.append(f"{label}: balance {credits} below {cost}")
             continue
+        over = usage.refusal(provider, cost)  # a refusal even with yes
+        if over:
+            return [f"refused: {over}"], {"log": log}
         if not yes:
             return [f"needs the owner's yes to spend about {cost} {label} credits (balance {credits}); "
                     f"rerun with --yes, or --free"], {"log": log}
-        path = make(prompt or name, target, key)
+        entry = usage.log_call(provider, cost, cost)  # before the call: a crash still leaves the estimate
+        path, task_id = make(prompt or name, target, key)
+        try:
+            actual = credits - balance(key)
+        except (OSError, ValueError, KeyError):
+            actual = None
+        usage.settle(entry, actual, task_id)
         record(registry, name, label, licence, processing)
         return [], {"log": log, "file": str(path), "source": label}
     found = polyhaven_find(name)
