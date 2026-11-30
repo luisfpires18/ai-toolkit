@@ -45,9 +45,11 @@ def fbx_rig(path, arm, meshes, **overrides):
 
 
 # glTF/GLB, for Godot and anything else that reads glTF: Blender (x, y, z) becomes glTF (x, z, -y), metres,
-# modifiers applied, one primitive per material, normals and the first UV layer written.
+# modifiers applied, one primitive per material, normals and the first UV layer written. Clips slide to time 0:
+# otherwise a clip keyed from frame 1 keeps a 1/fps lead that engines count in its length (Godot: 1.0417 s, not 1.0).
 GLTF_SETTINGS = dict(export_format="GLB", use_selection=True, export_yup=True, export_apply=True, export_extras=True,
-                     export_texcoords=True, export_normals=True, export_materials="EXPORT")
+                     export_texcoords=True, export_normals=True, export_materials="EXPORT",
+                     export_anim_slide_to_zero=True)
 
 
 def gltf(path, objects, **overrides):
