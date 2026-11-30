@@ -12,6 +12,7 @@ cat > "$tmp/stub.sh" <<'STUB'
 #!/usr/bin/env bash
 echo "start $STUB_TAG" >> "$STUB_LOG"; sleep "${STUB_SLEEP:-0}"; echo "end $STUB_TAG" >> "$STUB_LOG"; exit "${STUB_RC:-0}"
 STUB
+chmod +x "$tmp/stub.sh"  # Linux needs the exec bit; Git Bash does not
 export BLENDER_BIN=$tmp/stub.sh STUB_LOG=$tmp/log
 fail=0
 check() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
