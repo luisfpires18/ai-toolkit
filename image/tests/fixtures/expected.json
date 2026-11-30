@@ -1,0 +1,97 @@
+[
+ {
+  "sheet": "box_bob.png",
+  "frame": "32x32",
+  "grid": "3x2",
+  "issues": []
+ },
+ {
+  "sheet": "box_slide.png",
+  "frame": "32x32",
+  "grid": "3x2",
+  "issues": []
+ },
+ {
+  "sheet": "box_bob.png",
+  "frame": "30x30",
+  "grid": null,
+  "issues": [
+   "96x64 is not a whole number of 30x30 frames"
+  ]
+ },
+ {
+  "sheet": "box_bob.png",
+  "frame": "32x32",
+  "grid": "4x2",
+  "issues": [
+   "grid is 3x2, expected 4x2"
+  ]
+ },
+ {
+  "sheet": "box_bob.png",
+  "frame": "16x16",
+  "grid": null,
+  "issues": [
+   "frame row 0 column 0 touches its edge",
+   "frame row 0 column 1 touches its edge",
+   "frame row 0 column 2 touches its edge",
+   "frame row 0 column 3 touches its edge",
+   "frame row 0 column 4 touches its edge",
+   "frame row 0 column 5 touches its edge",
+   "frame row 1 column 0 touches its edge",
+   "frame row 1 column 1 touches its edge",
+   "frame row 1 column 2 touches its edge",
+   "frame row 1 column 3 touches its edge",
+   "frame row 1 column 4 touches its edge",
+   "frame row 1 column 5 touches its edge",
+   "frame row 2 column 0 touches its edge",
+   "frame row 2 column 1 touches its edge",
+   "frame row 2 column 2 touches its edge",
+   "frame row 2 column 3 touches its edge",
+   "frame row 2 column 4 touches its edge",
+   "frame row 2 column 5 touches its edge",
+   "frame row 3 column 0 touches its edge",
+   "frame row 3 column 1 touches its edge",
+   "frame row 3 column 2 touches its edge",
+   "frame row 3 column 3 touches its edge",
+   "frame row 3 column 4 touches its edge",
+   "frame row 3 column 5 touches its edge"
+  ]
+ },
+ {
+  "sheet": "box_slide.png",
+  "frame": "48x32",
+  "grid": null,
+  "issues": [
+   "frame row 0 column 0 touches its edge",
+   "frame row 0 column 1 touches its edge",
+   "frame row 1 column 0 touches its edge",
+   "frame row 1 column 1 touches its edge"
+  ]
+ },
+ {
+  "sheet": "flat.png",
+  "frame": "32x32",
+  "grid": null,
+  "issues": [
+   "no transparent pixels: export RGBA with a transparent background"
+  ]
+ },
+ {
+  "sheet": "gap.png",
+  "frame": "32x32",
+  "grid": null,
+  "issues": [
+   "frame row 0 column 1 is empty"
+  ]
+ },
+ {
+  "sheet": "gap.png",
+  "frame": "32",
+  "grid": "1x1",
+  "issues": [
+   "grid is 2x1, expected 1x1",
+   "frame row 0 column 1 is empty"
+  ]
+ }
+]

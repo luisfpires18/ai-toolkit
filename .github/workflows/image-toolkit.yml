@@ -1,0 +1,22 @@
+name: image-toolkit
+on:
+  push:
+    paths: [image/**, common/**, .github/workflows/image-toolkit.yml]
+  pull_request:
+    paths: [image/**, common/**, .github/workflows/image-toolkit.yml]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Pillow
+        run: python -m pip install -r image/requirements.txt
+      - name: Image toolkit tests (no Blender)
+        run: python -m unittest discover -s image/tests -v
+      - name: Shared report and usage tests
+        run: python -m unittest discover -s common/tests
+      - name: Pixel-art example
+        run: python image/examples/pixel_art.py
