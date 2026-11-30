@@ -1,0 +1,24 @@
+{
+  "type": "humanoid",
+  "description": "Clips every humanoid character ships with. Only walk is required: it is the clip the engine playback check (AIT-009) plays. idle and attack are listed so a clip with that name is checked the same way everywhere; any other clip gets default_clip.",
+  "fps": 24,
+  "root": "Hips",
+  "feet": ["LeftFoot", "RightFoot"],
+  "thresholds": {
+    "loop_seam_m": 0.01,
+    "loop_seam_deg": 2.0,
+    "foot_slide_m": 0.02,
+    "foot_contact_height_m": 0.005,
+    "in_place_travel_m": 0.02,
+    "root_motion_min_m": 0.1,
+    "root_motion_off_axis_m": 0.05
+  },
+  "required": ["walk"],
+  "clips": {
+    "walk": {"loop": true, "root_motion": "in_place"},
+    "run": {"loop": true, "root_motion": "root_motion", "axis": "-Y"},
+    "idle": {"loop": true, "root_motion": "in_place"},
+    "attack": {"loop": false, "root_motion": "in_place"}
+  },
+  "default_clip": {"loop": false, "root_motion": "in_place"}
+}

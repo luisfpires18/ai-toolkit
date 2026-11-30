@@ -11,6 +11,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - `usage [--report F]` -> PASS | FAIL: prints one line per provider (meshy, tripo, google, elevenlabs): allowance, estimated and actual spend "this machine" (the ledger), balance "account" (Google: "no API: check the provider's page"); FAIL when estimated passes the allowance; system Python, network for balances
 - `sprite <model> [--angles 8] [--anims A B] [--frames 8] [--size 128] [--elevation 30] [--out D] [--report F]` -> PASS | FAIL: one sheet per clip, row per angle, column per frame, then sprite-check; run through `scripts/blender.sh`
 - `sprite-check <sheet.png> --frame WxH [--grid CxR] [--report F]` -> PASS | FAIL: frame size, grid, transparency, empty or clipped frames; run through `scripts/blender.sh`
+- `animation-check <model.glb|.fbx|.blend> --type humanoid|quadruped [--out D] [--report F]` -> PASS | FAIL: the model's clips against `contracts/animations/<type>.json` (missing required clips, loop seam, root motion, foot slide with the distance); report has per-clip metrics; writes one preview strip PNG per clip to `--out` (default `asset/out/animation-check/<model>_<clip>.png`); run through `scripts/blender.sh`
 
 ## asset (package)
 - reset_scene(force=) -> scene: factory settings, metric units; refuses in an interactive Blender
@@ -73,6 +74,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - frame(camera,lo,hi,view=,margin=) -> None: fit box lo..hi; VIEWS: front, back, side, top, three_quarter, isometric
 - render(path) -> Path: PNG of scene camera
 - reference_views(objects,out_dir,name,views=,detail=,detail_view=) -> [Path]: named view renders
+- clip_strip(arm,action,path,count=6,view="side"): one PNG of count poses of a clip left to right from one fixed camera, rig drawn as sticks; call studio(resolution=cell size) first -> Path
 - comparison_views(obj,out_dir,name,baked_material,views=,detail=,detail_view=) -> pairs: own vs baked material
 - detail_views(objects,out_dir,name,regions,views=,material=) -> [Path]: close crops
 - difference(first,second) -> (mean,max): channel difference of two image lists
@@ -153,5 +155,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - bone_issues(arm,...) / skin_issues(mesh,arm,...) / clip_issues(arm,action,...) / fbx_rig_issues(path,arm,meshes,...) / rig_report(arm,meshes,...) -> {check: [issues]}
 - rig_contract_issues(arm,type): one issue per required bone of `contracts/rigs/<type>.json` (`humanoid`, `quadruped`) that is missing, has another parent or a rest roll off the fixed value; extra bones pass
 - rig_contract(type) -> dict: the contract; ValueError for an unknown type. Schema: `{type, description, names: {source: how its names map}, roll_tolerance (rad), why_unmapped?, bones: [{name, parent, roll (number fixes it, null frees it), unity (HumanBodyBones name or "unmapped"), godot (SkeletonProfileHumanoid name or "unmapped"), why_unmapped?}]}`
+- animation_contract(type) -> dict: `contracts/animations/<type>.json`: `{fps, root, feet, thresholds: {loop_seam_m, loop_seam_deg, foot_slide_m, foot_contact_height_m, in_place_travel_m, root_motion_min_m, root_motion_off_axis_m}, required: [clip], clips: {name: {loop, root_motion: in_place|root_motion, axis}}, default_clip}`; every limit lives there, none in code. ValueError for an unknown type
+- animation_report(arm,type) -> {type, fps, thresholds, clips: {name: {frames, loop, root_motion, seam_m, seam_deg, root_travel_m, foot_slide_m}}, issues}: each issue names its clip. Loop seam = largest bone head distance and bone rotation difference between first and last frame. In place: root moves less than in_place_travel_m horizontally; root motion: travels at least root_motion_min_m along the axis ("-Y"), drifts under root_motion_off_axis_m. Foot slide: a foot (tail of a `feet` bone) within foot_contact_height_m of its own lowest point in the clip is planted; in place clips expect it at constant speed (treadmill), root motion clips expect it still; slide = largest distance from that. Loop flags are the contract's: glTF stores none, so an imported clip's `woo_loop` is gone
 - lod_issues(lods,max_deviation,max_normal_angle=,tolerance=)
 - draw_calls(objects) -> int / texture_memory(textures) -> bytes / budget(objects,textures=) -> dict / budget_report(objects,textures=,max_triangles=,max_draw_calls=,max_texture_mib=) -> {check: [issues]}

@@ -4,6 +4,7 @@ The three-light rig rides on the camera, so every view of an asset is lit the sa
 between iterations. Renders are evidence for visual review; they do not judge quality (README.md).
 """
 import math
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -229,3 +230,42 @@ def reference_views(objects, out_dir, name, views=("front", "side", "three_quart
         frame(camera, *detail, detail_view, margin=1.0)
         paths.append(render(Path(out_dir) / f"{name}_detail.png"))
     return paths
+
+
+def clip_strip(arm, action, path, count=6, view="side", radius=0.025):
+    """One PNG strip of an animation clip: count poses spread evenly over the action, left to right, each cell
+    rendered from the same camera (one framing box around every pose, so nothing moves or rescales between cells).
+    The rig is drawn as a stick figure, one thin prism per bone, because an armature itself does not render.
+    Call studio() first; its resolution is the cell size. Returns the path."""
+    import bmesh
+    import numpy as np
+    from mathutils import Matrix
+
+    from . import anim, sprite
+
+    start, end = action.frame_range
+    poses = [anim.pose_at(arm, action, round(start + (end - start) * i / max(count - 1, 1))) for i in range(count)]
+    points = [Vector(p) for pose in poses for ends in pose.values() for p in ends]
+    lo = Vector(min(p[i] for p in points) for i in range(3))
+    hi = Vector(max(p[i] for p in points) for i in range(3))
+    obj = bpy.data.objects.new("ClipStrip", bpy.data.meshes.new("ClipStrip"))
+    bpy.context.scene.collection.objects.link(obj)
+    camera, cells = bpy.context.scene.camera, []
+    frame(camera, lo, hi, view)
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            for i, pose in enumerate(poses):
+                bm = bmesh.new()
+                for head, tail in pose.values():
+                    head, tail = Vector(head), Vector(tail)
+                    if (tail - head).length > 1e-6:
+                        matrix = Matrix.Translation((head + tail) / 2) @ (tail - head).to_track_quat("Z", "Y").to_matrix().to_4x4()
+                        bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=radius, radius2=radius,
+                                              depth=(tail - head).length, matrix=matrix)
+                bm.to_mesh(obj.data)
+                bm.free()
+                cells.append(sprite._pixels(render(Path(scratch) / f"{i}.png")))
+        sprite._save(np.concatenate(cells, axis=1), Path(path))
+    finally:
+        bpy.data.objects.remove(obj)
+    return Path(path)

@@ -2,3 +2,4 @@ asset/out/
 __pycache__/
 *.pyc
 mods/**/.claude/
+asset/examples/out/
