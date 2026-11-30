@@ -144,7 +144,20 @@ One local run of `engines/smoke.py` on 2026-11-14 (Windows 11), report in [engin
 | Panel texture importer settings from `ENGINE_IMPORT`, applied and read back | `textureType`, `sRGBTexture`, `alphaSource` | `CompressionSettings`, `SRGB`, `flip_green_channel` | `compress/mode`, `compress/normal_map`, `process/normal_map_invert_y` |
 | URP Lit material with the baked maps | `_BaseMap`, `_BumpMap`, `_MetallicGlossMap`, `_NORMALMAP` on | n/a | n/a |
 
-**Not verified in any engine:** how anything looks (the engines ran headless and rendered no pixels; in-engine screenshots are a deferred owner check on #11); whether LODs switch at sensible distances; animation playback, skinning deformation and retargeting in the engines (only bone counts and clip names); Unreal materials built from the textures, and Godot materials using them; packaged or runtime builds; other engine versions, other platforms (only Windows), and Linux CI (no engine there). Real GPU texture memory is not measured; `budget` is an estimate. No game repository was used.
+### Playback (2026-11-30)
+
+A second local run, `python asset/cli.py engine smoke --engines unity godot` on 2026-11-30, report in [engines/results/2026-11-30/](engines/results/2026-11-30/report.json): 69 checks, all passed, with **Unity 6000.5.7f1** and **Godot 4.7.2** (Unreal not run). Fixtures: the contract humanoid (`examples/rigs.py`, 24 bones, no mesh) with its looping `walk` clip (frames 1..25 at 24 fps, 1.0 s), and the box sprites from `examples/atlas.py` packed for Godot (`frames.tres`, 16 animations of 4 frames at 8 fps).
+
+| Playback verified | Unity | Godot |
+|---|---|---|
+| Humanoid avatar | `humanoid.fbx` reimported as Humanoid, avatar from the rig contract's Unity bone map (22 bones mapped): `isValid` and `isHuman` | n/a |
+| Clip length read back from the engine | `AnimationClip.length` 1.0 s | `Animation.length` 1.0 s |
+| Clip played | no (length and `humanMotion` only) | `AnimationPlayer` plays `walk` from 0 for its length; all 24 bone positions then match Blender's pose at frame 25 within 0.01 m |
+| SpriteFrames | n/a | `frames.tres` loads; each animation's frame count, every frame's atlas texture and 8 fps match |
+
+Not verified for playback: Unreal (out of scope); Unity playing a clip or sampling a pose, and the muscle/retarget result of the Humanoid avatar; whether Godot loops the clip (glTF carries no loop flag, it imports with loop mode none); an `AnimatedSprite2D` stepping through the frames; skinned meshes. Found by this check: Blender's glTF export keeps a clip that starts at frame 1 at 1/24 s, and Godot then reports 1.0417 s for a 1.0 s clip; the fixture exports with `export_anim_slide_to_zero=True`, `export.GLTF_SETTINGS` does not yet.
+
+**Not verified in any engine:** how anything looks (the engines ran headless and rendered no pixels; in-engine screenshots are a deferred owner check on #11); whether LODs switch at sensible distances; animation playback in Unreal (only bone counts and clip names); skinning deformation (the humanoid fixture has no mesh) and retargeting in the engines; Unreal materials built from the textures, and Godot materials using them; packaged or runtime builds; other engine versions, other platforms (only Windows), and Linux CI (no engine there). Real GPU texture memory is not measured; `budget` is an estimate. No game repository was used.
 
 ## Visual approval is separate
 

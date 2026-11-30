@@ -13,6 +13,8 @@ NORMAL_SIDE = {"unity": "along", "unreal": "against", "godot": "against"}
 EXTRA_BONES = {"unreal": 1}
 TOLERANCE = 0.002  # metres, scaled to the engine's unit
 SIZE_TOLERANCE = 0.01  # relative
+LENGTH_TOLERANCE = 0.001  # seconds
+POSE_TOLERANCE = 0.01  # metres: a bone's position after playback
 
 
 def to_engine(point, axes):
@@ -173,7 +175,63 @@ def compare(engine, report, expected):
               and "_NORMALMAP" in urp.get("keywords", []))
         rows.append(_row(engine, "panel", "URP Lit material", bool(ok),
                          f"shader {urp.get('material_shader')}, empty slots {empty}, keywords {urp.get('keywords')}"))
+    return rows + _playback(engine, report, expected) + _sprites(engine, report, expected)
+
+
+def _playback(engine, report, expected):
+    """Unity: the humanoid imports as a valid Humanoid avatar, each clip at Blender's length. Godot: each clip's
+    length, and the bone positions after AnimationPlayer played it for that length against Blender's pose at the
+    clip's last frame. Unreal playback is not checked."""
+    want = expected.get("humanoid")
+    if engine not in ("unity", "godot") or not want:
+        return []
+    playback = report.get("playback")
+    if not isinstance(playback, dict):
+        return [_row(engine, "humanoid", "playback reported", False, f"{playback}")]
+    rows = []
+    if engine == "unity":
+        avatar = playback.get("avatar") if isinstance(playback.get("avatar"), dict) else {}
+        rows.append(_row(engine, "humanoid", "Humanoid avatar", bool(avatar.get("valid") and avatar.get("human")),
+                         f"{avatar or playback.get('error')}"))
+        clips = playback.get("clips")
+    else:
+        clips = playback.get(want["glb"])
+    clips = clips if isinstance(clips, dict) else {}
+    for name, length in want["clips"].items():
+        got = next((v for c, v in clips.items() if _clip_found(name, [c])), None)
+        seconds = got.get("length") if isinstance(got, dict) else None
+        ok = isinstance(seconds, (int, float)) and abs(seconds - length) <= LENGTH_TOLERANCE
+        rows.append(_row(engine, "humanoid", f"clip length: {name}", ok, f"{seconds} s vs {length} s"
+                                                                           f"{'' if got else f'; clips {sorted(clips)}'}"))
+        if engine == "godot":
+            pose = got.get("pose") if isinstance(got, dict) and isinstance(got.get("pose"), dict) else {}
+            off = {}
+            for bone, point in want["final_pose"][name].items():
+                target = to_engine(point, expected["axes"][engine])
+                if not (_vector(pose.get(bone)) and _close(pose[bone], target, POSE_TOLERANCE)):
+                    off[bone] = (pose.get(bone), [round(v, 4) for v in target])
+            rows.append(_row(engine, "humanoid", f"final pose: {name}", not off,
+                             f"{len(want['final_pose'][name]) - len(off)} bones within {POSE_TOLERANCE} m"
+                             f"{f'; off {off}' if off else ''}"))
     return rows
+
+
+def _sprites(engine, report, expected):
+    """Godot: the SpriteFrames .tres loads with each animation's frame count, every frame textured, at the fps."""
+    want = expected.get("sprites")
+    if engine != "godot" or not want:
+        return []
+    got = (report.get("sprites") or {}).get(want["tres"])
+    if not isinstance(got, dict):
+        return [_row(engine, "sprites", "SpriteFrames loaded", False, f"{want['tres']}: {got}")]
+    wrong = {}
+    for name in sorted(set(want["animations"]) | set(got)):
+        item = got.get(name) if isinstance(got.get(name), dict) else {}
+        count = want["animations"].get(name)
+        if not (item.get("frames") == count and item.get("textured") == count and item.get("speed") == want["fps"]):
+            wrong[name] = (item or None, count)
+    return [_row(engine, "sprites", "SpriteFrames frame counts", not wrong,
+                 f"{len(want['animations'])} animations at {want['fps']} fps" + (f"; wrong {wrong}" if wrong else ""))]
 
 
 def passed(rows):

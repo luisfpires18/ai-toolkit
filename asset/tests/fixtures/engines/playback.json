@@ -1,0 +1,410 @@
+{
+ "expected": {
+  "humanoid": {
+   "fbx": "humanoid.fbx",
+   "glb": "humanoid.glb",
+   "bones": 24,
+   "clips": {
+    "walk": 1.0
+   },
+   "final_pose": {
+    "walk": {
+     "Hips": [
+      0.0,
+      0.0,
+      0.949999988079071
+     ],
+     "Spine02": [
+      0.0,
+      0.0,
+      1.0499999523162842
+     ],
+     "Spine01": [
+      0.0,
+      0.0,
+      1.1799999475479126
+     ],
+     "Spine": [
+      0.0,
+      0.0,
+      1.2999999523162842
+     ],
+     "neck": [
+      0.0,
+      0.0,
+      1.4500000476837158
+     ],
+     "Head": [
+      0.0,
+      0.0,
+      1.5499999523162842
+     ],
+     "head_end": [
+      0.0,
+      0.0,
+      1.75
+     ],
+     "headfront": [
+      0.0,
+      -0.10000000149011612,
+      1.649999976158142
+     ],
+     "LeftShoulder": [
+      0.029999999329447746,
+      0.0,
+      1.4199999570846558
+     ],
+     "LeftArm": [
+      0.15999998152256012,
+      0.0,
+      1.4199999570846558
+     ],
+     "LeftForeArm": [
+      0.41999995708465576,
+      -1.0180916605663904e-31,
+      1.4199999570846558
+     ],
+     "LeftHand": [
+      0.6599999666213989,
+      -1.957868831195688e-31,
+      1.4199999570846558
+     ],
+     "RightShoulder": [
+      -0.029999999329447746,
+      0.0,
+      1.4199999570846558
+     ],
+     "RightArm": [
+      -0.15999998152256012,
+      0.0,
+      1.4199999570846558
+     ],
+     "RightForeArm": [
+      -0.41999995708465576,
+      1.357455704154434e-31,
+      1.4199999570846558
+     ],
+     "RightHand": [
+      -0.6599999666213989,
+      2.610492010026454e-31,
+      1.4199999570846558
+     ],
+     "LeftUpLeg": [
+      0.10000000149011612,
+      0.0,
+      0.949999988079071
+     ],
+     "LeftLeg": [
+      0.10000000149011612,
+      -4.959819289748787e-17,
+      0.5
+     ],
+     "LeftFoot": [
+      0.10000000149011612,
+      -0.23714984953403473,
+      0.15335902571678162
+     ],
+     "LeftToeBase": [
+      0.10000000149011612,
+      -0.3644222617149353,
+      0.17984934151172638
+     ],
+     "RightUpLeg": [
+      -0.10000000149011612,
+      0.0,
+      0.949999988079071
+     ],
+     "RightLeg": [
+      -0.10000000149011612,
+      7.439729265495425e-17,
+      0.5
+     ],
+     "RightFoot": [
+      -0.10000000149011612,
+      1.4383477065237115e-16,
+      0.07999998331069946
+     ],
+     "RightToeBase": [
+      -0.10000000149011612,
+      -0.11999999731779099,
+      0.0299999862909317
+     ]
+    }
+   }
+  },
+  "sprites": {
+   "tres": "frames.tres",
+   "animations": {
+    "box_bob_down": 4,
+    "box_bob_down_left": 4,
+    "box_bob_left": 4,
+    "box_bob_up_left": 4,
+    "box_bob_up": 4,
+    "box_bob_up_right": 4,
+    "box_bob_right": 4,
+    "box_bob_down_right": 4,
+    "box_slide_down": 4,
+    "box_slide_down_left": 4,
+    "box_slide_left": 4,
+    "box_slide_up_left": 4,
+    "box_slide_up": 4,
+    "box_slide_up_right": 4,
+    "box_slide_right": 4,
+    "box_slide_down_right": 4
+   },
+   "fps": 8.0
+  }
+ },
+ "unity": {
+  "playback": {
+   "avatar": {
+    "found": true,
+    "valid": true,
+    "human": true,
+    "mapped": 22,
+    "animation_type": "Human"
+   },
+   "clips": {
+    "walk": {
+     "length": 1,
+     "frame_rate": 24,
+     "human_motion": true
+    }
+   }
+  }
+ },
+ "godot": {
+  "playback": {
+   "humanoid.glb": {
+    "walk": {
+     "length": 1.0,
+     "loop_mode": 0,
+     "played": 1.0,
+     "pose": {
+      "Head": [
+       0.0,
+       1.55000007152557,
+       0.0
+      ],
+      "Hips": [
+       0.0,
+       0.949999988079071,
+       0.0
+      ],
+      "LeftArm": [
+       0.15999998152256,
+       1.42000007629395,
+       0.0
+      ],
+      "LeftFoot": [
+       0.100000001490116,
+       0.153359085321426,
+       0.23714990913868
+      ],
+      "LeftForeArm": [
+       0.420000016689301,
+       1.42000019550323,
+       5.2108031194239e-15
+      ],
+      "LeftHand": [
+       0.660000026226044,
+       1.42000031471252,
+       1.04216062388478e-14
+      ],
+      "LeftLeg": [
+       0.100000001490116,
+       0.5,
+       4.95981928974879e-17
+      ],
+      "LeftShoulder": [
+       0.0299999993294477,
+       1.41999995708466,
+       0.0
+      ],
+      "LeftToeBase": [
+       0.100000001490116,
+       0.179849401116371,
+       0.36442232131958
+      ],
+      "LeftUpLeg": [
+       0.100000001490116,
+       0.949999988079071,
+       0.0
+      ],
+      "RightArm": [
+       -0.15999998152256,
+       1.42000007629395,
+       0.0
+      ],
+      "RightFoot": [
+       -0.100000001490116,
+       0.0799999833106995,
+       -1.43834770652371e-16
+      ],
+      "RightForeArm": [
+       -0.420000016689301,
+       1.42000019550323,
+       5.2108031194239e-15
+      ],
+      "RightHand": [
+       -0.660000026226044,
+       1.42000031471252,
+       1.04216062388478e-14
+      ],
+      "RightLeg": [
+       -0.100000001490116,
+       0.5,
+       -7.43972926549543e-17
+      ],
+      "RightShoulder": [
+       -0.0299999993294477,
+       1.41999995708466,
+       0.0
+      ],
+      "RightToeBase": [
+       -0.100000001490116,
+       0.0299999639391899,
+       0.11999998986721
+      ],
+      "RightUpLeg": [
+       -0.100000001490116,
+       0.949999988079071,
+       0.0
+      ],
+      "Spine": [
+       0.0,
+       1.29999995231628,
+       0.0
+      ],
+      "Spine01": [
+       0.0,
+       1.17999994754791,
+       0.0
+      ],
+      "Spine02": [
+       0.0,
+       1.04999995231628,
+       0.0
+      ],
+      "head_end": [
+       0.0,
+       1.75000011920929,
+       0.0
+      ],
+      "headfront": [
+       0.0,
+       1.65000009536743,
+       0.100000001490116
+      ],
+      "neck": [
+       0.0,
+       1.45000004768372,
+       0.0
+      ]
+     },
+     "position": 1.0
+    }
+   }
+  },
+  "sprites": {
+   "frames.tres": {
+    "box_bob_down": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_bob_down_left": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_bob_down_right": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_bob_left": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_bob_right": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_bob_up": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_bob_up_left": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_bob_up_right": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_slide_down": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_slide_down_left": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_slide_down_right": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_slide_left": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_slide_right": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_slide_up": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_slide_up_left": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    },
+    "box_slide_up_right": {
+     "frames": 4,
+     "loop": true,
+     "speed": 8.0,
+     "textured": 4
+    }
+   }
+  }
+ }
+}

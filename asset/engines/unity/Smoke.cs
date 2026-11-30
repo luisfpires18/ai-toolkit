@@ -33,6 +33,7 @@ public static class ToolkitSmoke
             report["models"] = models;
             report["textures"] = Textures();
             report["urp"] = Urp();
+            report["playback"] = ToolkitPlayback.Humanoid(Folder);
         }
         catch (Exception error)
         {

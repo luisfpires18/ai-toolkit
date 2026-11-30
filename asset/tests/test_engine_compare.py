@@ -146,3 +146,69 @@ class RunFailures(unittest.TestCase):
 
     def test_clean_exits_keep_the_report(self):
         self.assertEqual(smoke.finish(REPORTS["unreal"], [("unreal", 0)]), REPORTS["unreal"])
+
+
+# Playback facts from the first playback run (2026-11-30, Unity 6000.5.7f1, Godot 4.7.2): the humanoid's expected
+# clips and final pose, the sprite frame counts, and what Unity and Godot reported. Merged into the recorded run.
+PLAYBACK = json.loads((RECORDED / "playback.json").read_text())
+
+
+def with_playback(engine):
+    return {**copy.deepcopy(REPORTS[engine]), **copy.deepcopy(PLAYBACK.get(engine, {}))}
+
+
+def playback_rows(engine, report, expected=None):
+    rows = compare.compare(engine, report, expected or {**EXPECTED, **PLAYBACK["expected"]})
+    return [r for r in rows if r["fixture"] in ("humanoid", "sprites")]
+
+
+class Playback(unittest.TestCase):
+    def test_recorded_playback_passes(self):
+        checks = {"unity": ["Humanoid avatar", "clip length: walk"],
+                  "godot": ["clip length: walk", "final pose: walk", "SpriteFrames frame counts"], "unreal": []}
+        for engine, want in checks.items():
+            with self.subTest(engine):
+                rows = playback_rows(engine, with_playback(engine))
+                self.assertEqual([r["check"] for r in rows], want)
+                self.assertTrue(all(r["status"] == "pass" for r in rows), rows)
+
+    def test_wrong_clip_length_fails(self):
+        expected = {**EXPECTED, **copy.deepcopy(PLAYBACK["expected"])}
+        expected["humanoid"]["clips"]["walk"] = 1.5
+        for engine in ("unity", "godot"):
+            with self.subTest(engine):
+                rows = [r for r in playback_rows(engine, with_playback(engine), expected) if "length" in r["check"]]
+                self.assertEqual([r["status"] for r in rows], ["fail"])
+                self.assertIn("vs 1.5 s", rows[0]["detail"])
+
+    def test_one_frame_lead_fails(self):
+        report = with_playback("godot")
+        report["playback"]["humanoid.glb"]["walk"]["length"] = 25 / 24
+        self.assertTrue([r for r in playback_rows("godot", report) if r["status"] == "fail"])
+
+    def test_rest_pose_after_playback_fails(self):
+        report = with_playback("godot")
+        pose = report["playback"]["humanoid.glb"]["walk"]["pose"]
+        pose["LeftFoot"] = [0.1, 0.08, 0.0]  # the rest position: the clip did not move the leg
+        rows = [r for r in playback_rows("godot", report) if r["check"] == "final pose: walk"]
+        self.assertEqual(rows[0]["status"], "fail")
+        self.assertIn("LeftFoot", rows[0]["detail"])
+
+    def test_generic_avatar_fails(self):
+        report = with_playback("unity")
+        report["playback"]["avatar"]["human"] = False
+        rows = [r for r in playback_rows("unity", report) if r["check"] == "Humanoid avatar"]
+        self.assertEqual(rows[0]["status"], "fail")
+
+    def test_missing_sprite_frame_fails(self):
+        report = with_playback("godot")
+        report["sprites"]["frames.tres"]["box_bob_down"]["frames"] = 3
+        rows = [r for r in playback_rows("godot", report) if r["check"] == "SpriteFrames frame counts"]
+        self.assertEqual(rows[0]["status"], "fail")
+        self.assertIn("box_bob_down", rows[0]["detail"])
+
+    def test_no_playback_report_fails(self):
+        for engine in ("unity", "godot"):
+            with self.subTest(engine):
+                rows = playback_rows(engine, copy.deepcopy(REPORTS[engine]))
+                self.assertTrue(rows and all(r["status"] == "fail" for r in rows))

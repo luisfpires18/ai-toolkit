@@ -6,8 +6,10 @@ Run by engines/smoke.py (or by hand):
 
 Writes, in DIR: the orientation marker (marker.fbx, marker.glb), the hammer with its LODs (test_hammer_lods.fbx,
 test_hammer_lods.glb), the panel with its baked maps and manifest (test_panel.fbx, test_panel.glb, the PNGs), the
-lamp rig (test_lamp.fbx, test_lamp.glb), and expected.json: per fixture the triangles, materials and dimensions
-Blender built, the marker's part centres, the LOD count, the lamp's bones and clips, and the panel's map kinds.
+lamp rig (test_lamp.fbx, test_lamp.glb), the contract humanoid with its walk clip (humanoid.fbx, humanoid.glb and
+humanoid_avatar.txt, its Unity bone map), the box sprites for Godot (atlas.png, frames.tres), and expected.json: per
+fixture the triangles, materials and dimensions Blender built, the marker's part centres, the LOD count, the lamp's
+bones and clips, the panel's map kinds, the humanoid's clip lengths and final poses, and the sprite frame counts.
 """
 import argparse
 import importlib.util
@@ -95,13 +97,56 @@ def lamp(out):
             "clips": [c.name for c in anim.clips(arm)]}
 
 
+def humanoid(out):
+    """The contract humanoid with its walk clip (examples/rigs.py), bones only: a Humanoid avatar is built from the
+    skeleton's transforms, so no skinned mesh is needed. The bone map for Unity's avatar comes from the contract."""
+    reset_scene()
+    module = load("rigs")
+    arm = module.humanoid()
+    module.walk(arm)
+    export.fbx_rig(out / "humanoid.fbx", arm, [])
+    # Slid to zero: the glTF exporter otherwise keeps the clip at frame 1's time, and Godot's Animation.length then
+    # includes that 1/fps lead (1.0417 s for this 1.0 s clip, found by the first playback run on 2026-11-30).
+    export.gltf(out / "humanoid.glb", [arm], export_animations=True, export_animation_mode="NLA_TRACKS",
+                export_anim_slide_to_zero=True)
+    contract = json.loads((ROOT / "asset" / "contracts" / "rigs" / "humanoid.json").read_text())
+    (out / "humanoid_avatar.txt").write_text("".join(f"{b['name']}={b['unity']}\n" for b in contract["bones"]
+                                                     if b.get("unity", "unmapped") != "unmapped"))
+    scene = bpy.context.scene
+    fps = scene.render.fps / scene.render.fps_base
+    clips, poses = {}, {}
+    for action in anim.clips(arm):
+        start, end = action.frame_range
+        clips[action.name] = (end - start) / fps
+        # The pose at the clip's last frame, each bone's head in armature space, for Godot's final pose.
+        with anim.solo(arm, action):
+            scene.frame_set(int(end))
+            poses[action.name] = {b.name: list(arm.matrix_world @ b.head) for b in arm.pose.bones}
+    return {"fbx": "humanoid.fbx", "glb": "humanoid.glb", "bones": len(arm.data.bones), "clips": clips,
+            "final_pose": poses}
+
+
+def sprites(out):
+    """examples/atlas.py's two-clip box (8 angles x 4 frames) packed for Godot: atlas.png and frames.tres, whose
+    texture path res://atlas.png is the Godot project's root. Frame counts per animation from the packer."""
+    module = load("atlas")
+    folder = out / "atlas"
+    sheets = list(module.sprite.sheets(module.box(folder / "box.glb"), folder / "sheets", angles=8, count=4,
+                                       size=64).values())
+    issues, report = module.atlas.atlas(sheets, "godot", out)
+    if issues:
+        raise RuntimeError(f"atlas failed: {issues[0]}")
+    return {"tres": "frames.tres", "animations": report["animations"], "fps": module.atlas.FPS}
+
+
 def main(argv):
     parser = argparse.ArgumentParser(prog="export_fixtures.py")
     parser.add_argument("--out", type=Path, required=True)
     out = parser.parse_args(argv).out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     expected = {"blender": bpy.app.version_string, "marker": marker(out), "hammer_lods": hammer_lods(out),
-                "panel": panel(out), "lamp": lamp(out), "axes": manifest.ENGINE_AXES}
+                "panel": panel(out), "lamp": lamp(out), "humanoid": humanoid(out), "sprites": sprites(out),
+                "axes": manifest.ENGINE_AXES}
     # What each engine's importer is told per texture, from the manifest's ENGINE_IMPORT: the engine scripts apply
     # it and read it back.
     expected["textures"] = {file: {"kind": kind, **{e: manifest.ENGINE_IMPORT[e].get(kind, {})

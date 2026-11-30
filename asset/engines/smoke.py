@@ -5,11 +5,14 @@ Run with a system Python 3 from the repository root (not inside Blender; engines
   python asset/engines/smoke.py [--engines unity unreal godot] [--keep]
 
 1. Blender builds the fixtures (engines/export_fixtures.py): the orientation marker, the hammer with its LODs, the
-   panel with its baked maps, the lamp rig, and expected.json.
+   panel with its baked maps, the lamp rig, the contract humanoid with its walk clip, the Godot sprite atlas, and
+   expected.json.
 2. Each engine found (UNITY_BIN, UNREAL_BIN, GODOT_BIN, else the paths below) gets a throwaway fixture project under
    asset/out/engines/<engine>/ (gitignored): Unity with URP added from the editor's built-in package, a
    minimal Unreal project with the Python plugin, a Godot project. The engine imports the fixtures and its script
-   writes what it imported.
+   writes what it imported. Playback: Unity reimports the humanoid as a Humanoid avatar and reports each clip's
+   length; Godot plays each clip in its AnimationPlayer for its length, reports the final bone positions, and loads
+   the SpriteFrames .tres. Unreal playback is not checked.
 3. compare.py checks each report against expected.json. report.json holds every row; an engine that is not found
    is "not run", never a pass. Exits 1 unless every engine asked for ran and passed.
 """
@@ -34,7 +37,8 @@ DEFAULTS = {
     "blender": [r"D:\Apps\Blender 5.2\blender.exe", "blender"],
     "unity": [r"D:\Unity\Editor\Editor\Unity.exe", r"C:\Program Files\Unity\Editor\Unity.exe"],
     "unreal": [r"D:\Apps\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"],
-    "godot": [r"C:\Workspace\Godot\Godot_v4.7.1-stable_win64_console.exe", "godot"],
+    "godot": [r"C:\Workspace\Godot\Godot_v4.7.1-stable_win64_console.exe",
+              r"D:\Workspace\godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe", "godot"],
 }
 TIMEOUT = 1800
 
@@ -101,7 +105,7 @@ def unity(binary, folder):
         manifest_path.write_text(json.dumps(manifest, indent=2))
     fixture = project / "Assets" / "Fixture"
     shutil.rmtree(fixture, ignore_errors=True)
-    copy(folder, fixture, ["*.fbx", "*.png", "textures.json"])
+    copy(folder, fixture, ["*.fbx", "*.png", "textures.json", "humanoid_avatar.txt"])
     copy(HERE / "unity", project / "Assets" / "Editor", ["*.cs"])
     out = OUT / "unity_report.json"
     out.unlink(missing_ok=True)
@@ -117,7 +121,7 @@ def godot(binary, folder):
     shutil.rmtree(project, ignore_errors=True)
     project.mkdir(parents=True)
     (project / "project.godot").write_text('config_version=5\n\n[application]\n\nconfig/name="toolkit smoke"\n')
-    copy(folder, project, ["*.glb", "*.png", "textures.json"])
+    copy(folder, project, ["*.glb", "*.png", "*.tres", "textures.json"])
     copy(HERE / "godot", project, ["*.gd"])
     imported, _ = run([binary, "--headless", "--path", str(project), "--import"], OUT / "godot_import.log")
     # Apply the manifest's Godot settings to each texture's .import file, then import again so Godot rewrites it.
