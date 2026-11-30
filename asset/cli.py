@@ -9,6 +9,7 @@ the full report to disk (default asset/out/<command>/report.json, or --report FI
   python asset/cli.py usage [--report FILE]      (system Python; prints one line per provider, then the verdict)
   bash scripts/blender.sh asset/cli.py sprite <model> [--angles N] [--anims A B] [--frames F] [--size PX]
   bash scripts/blender.sh asset/cli.py sprite-check <sheet.png> --frame WxH [--grid CxR]
+  bash scripts/blender.sh asset/cli.py atlas <sheets...> --engine godot|rpgmaker|unity --out D [--angles N] [--frame WxH]
   bash scripts/blender.sh asset/cli.py animation-check <model> --type humanoid|quadruped [--out D]
 
 Agents call this contract and read API.md; they do not read the modules.
@@ -114,6 +115,15 @@ def sprite_check(args):
     from asset import sprite as sheets
     return finish("sprite-check", sheets.sheet_issues(args.sheet, _size(args.frame), args.grid and _size(args.grid)),
                   {"sheet": args.sheet}, args.report)
+
+
+def atlas(args):
+    """Pack sprite sheets into an atlas and the engine's files."""
+    sys.path.insert(0, str(ROOT))
+    from asset import atlas as packing
+    issues, report = packing.atlas(args.sheets, args.engine, args.out, args.angles, args.frame and _size(args.frame),
+                                   args.res)
+    return finish("atlas", issues, report, args.report)
 
 
 def engine_smoke(args):
@@ -222,6 +232,15 @@ def parser():
     check2d.add_argument("--grid", help="expected columns x rows")
     check2d.add_argument("--report", help="where to write the full report")
     check2d.set_defaults(run=sprite_check)
+    pack = sub.add_parser("atlas", help="pack sprite sheets into an atlas and engine files")
+    pack.add_argument("sheets", nargs="+", help="sheets from `sprite`: rows are angles, columns frames")
+    pack.add_argument("--engine", required=True, choices=["godot", "rpgmaker", "unity"])
+    pack.add_argument("--out", required=True, help="folder for the atlas and engine files")
+    pack.add_argument("--angles", type=int, default=8, help="rows per sheet")
+    pack.add_argument("--frame", help="frame size WxH (default: square, sheet height / angles)")
+    pack.add_argument("--res", default="res://", help="godot: path prefix of the atlas PNG in the project")
+    pack.add_argument("--report", help="where to write the full report")
+    pack.set_defaults(run=atlas)
     clips = sub.add_parser("animation-check", help="check a rigged model's clips against the animation contract")
     clips.add_argument("model")
     clips.add_argument("--type", required=True, help="character type: humanoid or quadruped")

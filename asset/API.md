@@ -10,6 +10,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - `provenance [folders=assets] [--registry assets.md] [--report F]` -> PASS | FAIL: every file has a row (its name before the first dot, or a parent folder) with source and licence; skips .meta/.import/.uid and hidden files
 - `usage [--report F]` -> PASS | FAIL: prints one line per provider (meshy, tripo, google, elevenlabs): allowance, estimated and actual spend "this machine" (the ledger), balance "account" (Google: "no API: check the provider's page"); FAIL when estimated passes the allowance; system Python, network for balances
 - `sprite <model> [--angles 8] [--anims A B] [--frames 8] [--size 128] [--elevation 30] [--out D] [--report F]` -> PASS | FAIL: one sheet per clip, row per angle, column per frame, then sprite-check; run through `scripts/blender.sh`
+- `atlas <sheets...> --engine godot|rpgmaker|unity --out D [--angles 8] [--frame WxH] [--res res://] [--report F]` -> PASS | FAIL: packs `sprite` sheets (checked first) into the engine files, see ## atlas; run through `scripts/blender.sh`
 - `sprite-check <sheet.png> --frame WxH [--grid CxR] [--report F]` -> PASS | FAIL: frame size, grid, transparency, empty or clipped frames; run through `scripts/blender.sh`
 - `animation-check <model.glb|.fbx|.blend> --type humanoid|quadruped [--out D] [--report F]` -> PASS | FAIL: the model's clips against `contracts/animations/<type>.json` (missing required clips, loop seam, root motion, foot slide with the distance); report has per-clip metrics; writes one preview strip PNG per clip to `--out` (default `asset/out/animation-check/<model>_<clip>.png`); run through `scripts/blender.sh`
 
@@ -86,7 +87,13 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - sheets(model,out_dir,angles=,anims=,count=,size=,elevation=,samples=) -> {clip: Path}: transparent PNG sheets, shared framing
 - sheet_issues(path,frame,grid=) -> [issues]
 
-## common/usage.py (stdlib; ledger `${AI_TOOLKITS_STATE:-~/.ai-toolkits}/usage.jsonl`, allowances `$AI_TOOLKITS_ALLOWANCES` or `<state>/allowances.json`, owner-edited, read-only to code)
+## atlas (`atlas.py`; clip = sheet file name without `.png`, so `sprite` sheets give `<model>_<clip>`; sheets need the same `--angles` and frame size)
+- Directions per angle row: 4 angles down,left,up,right; 8 angles down,down_left,left,up_left,up,up_right,right,down_right (row 0 faces the camera, then counter-clockwise from above; the model faces screen-left at row angles/4); other counts a0,a1,...
+- godot: `atlas.png` (sheets stacked top to bottom) + `frames.tres` (SpriteFrames, load in Godot 4): one animation per clip and direction named `<clip>_<dir>`, one AtlasTexture per frame, 8 fps, looping; texture path is `--res` + `atlas.png` (default `res://atlas.png`: put both files in the project root, or pass `--res res://folder/`)
+- unity: `atlas.png` + `atlas.json`: `sprites` has one `{name: <clip>_<dir>_<frame>, rect: {x,y,w,h}}` per frame; origin is bottom-left (Unity's), `animations` maps `<clip>_<dir>` to its sprite names. No `.meta` files: slice in the Sprite Editor or from the JSON in an editor script (SpriteMetaData.rect, one per entry, alignment Center)
+- rpgmaker (MZ): one `$<clip>.png` per sheet (`$` prefix = single character, no tile-size cut), 3 columns x 4 rows of the frame size (3*fw x 4*fh); rows down,left,right,up taken from angle rows 0, N/4, 3N/4, N/2, so it FAILs without 4 or 8 (multiple of 4) angles. Columns are frames 0, max(1,n//4), max(2,n//2) of the n-frame clip (8 frames: 0,2,4): MZ plays columns 0,1,2,1 with column 1 idle, so a loop gives contact, passing, opposite contact. Fewer than 3 frames FAILs. MZ has no engine file; copy the PNGs into `img/characters/`. Passes `sprite-check --grid 3x4`
+- atlas(sheets,engine,out,angles=,frame=,res=) -> (issues, report): report has engine, atlas/engine_file or characters, size, frame, animations {name: frame count}
+ (stdlib; ledger `${AI_TOOLKITS_STATE:-~/.ai-toolkits}/usage.jsonl`, allowances `$AI_TOOLKITS_ALLOWANCES` or `<state>/allowances.json`, owner-edited, read-only to code)
 - PRICES: provider -> cost, unit, source URL, check date (`checked` None = unverified; Tripo is a placeholder)
 - allowances(env=) -> {provider: number}; {} when no file; ValueError when malformed
 - log_call(provider,units,estimated,task_id=,repo=,issue=,env=) -> id: append a line, actual null
