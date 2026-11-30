@@ -39,6 +39,10 @@ bash scripts/blender.sh asset/tests/run.py -k lod       # tests matching a name
 
 CI (`.github/workflows/asset-toolkit.yml`) runs the same command on Linux. The engine smoke test needs Unity, Unreal and Godot installed, so it does not run in CI: `python asset/cli.py engine smoke`.
 
+## One Blender at a time
+
+`scripts/blender.sh` takes a machine-wide lock, `${AI_TOOLKITS_STATE:-$HOME/.ai-toolkits}/blender.lock`, outside every repository. A second run waits up to `BLENDER_LOCK_WAIT` seconds (default 1800), printing the holder (PID, start time, repository, script), then exits 75. A lock whose PID is dead is taken over. The lock is released on exit, error and Ctrl+C. Test it with `bash scripts/blender_lock_test.sh`.
+
 ## Claude mods
 `mods/` holds the Claude desktop mods; `.claude-plugin/marketplace.json` makes this repository the `ai-toolkits` marketplace. Install on any PC:
 
