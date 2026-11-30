@@ -105,10 +105,7 @@ def humanoid(out):
     arm = module.humanoid()
     module.walk(arm)
     export.fbx_rig(out / "humanoid.fbx", arm, [])
-    # Slid to zero: the glTF exporter otherwise keeps the clip at frame 1's time, and Godot's Animation.length then
-    # includes that 1/fps lead (1.0417 s for this 1.0 s clip, found by the first playback run on 2026-11-30).
-    export.gltf(out / "humanoid.glb", [arm], export_animations=True, export_animation_mode="NLA_TRACKS",
-                export_anim_slide_to_zero=True)
+    export.gltf(out / "humanoid.glb", [arm], export_animations=True, export_animation_mode="NLA_TRACKS")
     contract = json.loads((ROOT / "asset" / "contracts" / "rigs" / "humanoid.json").read_text())
     (out / "humanoid_avatar.txt").write_text("".join(f"{b['name']}={b['unity']}\n" for b in contract["bones"]
                                                      if b.get("unity", "unmapped") != "unmapped"))

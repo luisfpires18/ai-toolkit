@@ -1,4 +1,5 @@
 import json
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -175,6 +176,29 @@ class RigExport(unittest.TestCase):
         self.assertTrue(validate.passed(report), report)
         self.assertEqual(sorted(report), ["Column: mesh", "Column: skin", "Column: transforms", "bones", "clip bend",
                                           "clip lift"])
+
+
+class RigGltf(unittest.TestCase):
+    def setUp(self):
+        reset_scene()
+
+    def test_a_clip_from_frame_1_exports_with_length_frames_over_fps(self):
+        mesh, arm, bend, lift = scene()
+        frames = {a.name: a.frame_range[1] - a.frame_range[0] for a in (bend, lift)}
+        fps = bpy.context.scene.render.fps / bpy.context.scene.render.fps_base
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            path = export.gltf(Path(tmp) / "rig.glb", [mesh, arm], export_animations=True,
+                               export_animation_mode="NLA_TRACKS")
+            data = path.read_bytes()
+            gltf = json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])
+            for clip in gltf["animations"]:
+                times = [gltf["accessors"][s["input"]] for s in clip["samplers"]]
+                self.assertEqual(min(t["min"][0] for t in times), 0, clip["name"])
+                self.assertAlmostEqual(max(t["max"][0] for t in times), frames[clip["name"]] / fps, 6, clip["name"])
+            reset_scene()
+            bpy.ops.import_scene.gltf(filepath=str(path))
+        self.assertEqual({a.name: tuple(a.frame_range) for a in bpy.data.actions},
+                         {name: (0.0, n) for name, n in frames.items()})
 
 
 class RigManifest(unittest.TestCase):
