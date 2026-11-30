@@ -20,7 +20,7 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | `lod.py` | `lod_chain` (collapse-decimated `<base>_LOD<n>` copies), `deviation`, `normal_deviation`, `screen_heights` |
 | `export.py` | `fbx` with `FBX_SETTINGS`; `fbx_rig` with `FBX_RIG_SETTINGS`; `gltf` with `GLTF_SETTINGS`; `PRESETS`, `for_engine`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
 | `sprite.py` | `sheets` (2D sprite sheets rendered from a 3D model, one per clip), `sheet_issues` (frame size, grid, transparency) |
-| `source.py` | System Python: `source` (Meshy, Tripo, Poly Haven CC0), `record` and `rows` for `assets.md`, `provenance_issues` |
+| `source.py` | System Python: `source` (Meshy, Tripo, Poly Haven CC0), `record` and `rows` for `assets.md`, `provenance_issues`; `provenance.py` writes `assets/<name>/provenance.json` |
 | `manifest.py` | `build` (optional `rig`, `lods`, `budget`, `engines`), `engine_entry`, `ENGINE_AXES`, `ENGINE_IMPORT`, `rig_entry`, `lod_entry`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
 | `validate/` (package: `mesh`, `uvs`, `textures`, `manifests`, `intersection`, `rigs`, `fbx`, `gltf`, `engines`, `reports`; `from asset import validate` re-exports the names below) | `asset_report` / `passed`; `bone_issues`, `skin_issues`, `clip_issues`, `fbx_rig_issues`, `rig_report`; `lod_issues`; `triangle_quality_issues`, `draw_calls`, `texture_memory`, `budget`, `budget_report`; `gltf_issues`, `unreal_issues`, `godot_issues`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
@@ -111,14 +111,14 @@ python asset/cli.py source Tree_Oak --prompt "low poly oak tree" --yes
 python asset/cli.py provenance assets                             # CI gate: every file has a row
 ```
 
-Keys: `MESHY_API_KEY`, `TRIPO_API_KEY` (Tripo is skipped while unset). Without keys or credits it falls back to Poly Haven, which is all CC0. Anything else is never downloaded: the FAIL line gives a search link, the owner fetches it, then `source <name> --record "Free asset (Sketchfab, CC-BY: <author>)" --licence CC-BY` writes the row. Add `--blender` once Blender adjusted the asset.
+Every Meshy or Tripo model gets `assets/<name>/provenance.json` (provider, model version, task id, prompt, estimated and actual cost, licence, date, toolkit version and commit, file hash); `provenance` FAILs a Meshy or Tripo row without it. `--provider meshy|tripo` uses one provider; the default order stays Meshy, Tripo, Poly Haven. Keys: `MESHY_API_KEY`, `TRIPO_API_KEY` (Tripo is skipped while unset; the Tripo path calls the OpenAPI and bills the Tripo OpenAPI account, not the Tripo Studio subscription that the Tripo MCP uses). Without keys or credits it falls back to Poly Haven, which is all CC0. Anything else is never downloaded: the FAIL line gives a search link, the owner fetches it, then `source <name> --record "Free asset (Sketchfab, CC-BY: <author>)" --licence CC-BY` writes the row. Add `--blender` once Blender adjusted the asset.
 
 ### Animation recipe (Meshy MCP)
 
 1. `meshy_check_balance` (free). Get the owner's yes for the credits below.
 2. `meshy_rig` on the model's task id (5 credits, walking and running included).
 3. `meshy_list_animations` (free), then `meshy_animate` per action (3 credits each).
-4. `meshy_download_model` as GLB into `assets/<name>/`; `source <name> --record MeshyAI --licence "Meshy terms"` if new.
+4. `meshy_download_model` as GLB into `assets/<name>/`; `source <name> --record MeshyAI --licence "Meshy terms" --provider meshy --task-id <id> --prompt "<prompt>" --model <ai_model>` writes the row and `provenance.json` (Tripo MCP: `--record "Tripo AI" --licence "Tripo terms" --provider tripo ...`).
 5. 2D: `bash scripts/blender.sh asset/cli.py sprite assets/<name>/<name>.glb --angles 8 --anims idle walk --frames 8 --size 128 --out assets/<name>/sprites`. Each sheet is checked; check any other sheet with `sprite-check <png> --frame 128 --grid 8x8`.
 
 Rows of a sheet are angles (row 0 faces front, -Y, then counter-clockwise from above); columns are frames. Every clip of one model shares one framing, so the sprite never jumps between sheets.
