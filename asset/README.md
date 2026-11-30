@@ -44,9 +44,9 @@ bash scripts/blender.sh asset/examples/hammer.py --size 512
 
 An asset script follows the proof asset's shape: build sources with live modifiers, `export_copy` them into one mesh, set the pivot, unwrap, `stamp` provenance, `validate.asset_report`, `export.fbx`, `validate.fbx_issues`, then `render.reference_views` for review.
 
-## Use from another repository
+## Pin a tag
 
-Pin a tag (for example `asset-v0.7.0`) or a full commit SHA and extract only `asset/` into an ignored folder. Only this fetch uses the network (and `gh` signed in with access to this private repository); builds run offline from the copy.
+Use from another repository: pin a tag (for example `asset-v0.9.0`, made by `scripts/release.sh`) or a full commit SHA and extract only `asset/` and `common/` into an ignored folder. Never track `main`. Only this fetch uses the network (and `gh` signed in with access to this private repository); builds run offline from the copy.
 
 1. Commit the pin, the tag or SHA, as `Tools/blender-toolkit.ref`, and ignore `Tools/.blender-toolkit/`.
 2. Fetch it once per clone and after each pin change (Git Bash):
@@ -54,7 +54,7 @@ Pin a tag (for example `asset-v0.7.0`) or a full commit SHA and extract only `as
    ```bash
    ref=$(cat Tools/blender-toolkit.ref); dest=Tools/.blender-toolkit
    rm -rf "$dest" && mkdir -p "$dest"
-   gh api "repos/luisfpires18/ai-toolkits/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/asset/*'
+   gh api "repos/luisfpires18/ai-toolkits/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/asset/*' '*/common/*'
    echo "$ref" > "$dest/asset/REF"
    ```
 

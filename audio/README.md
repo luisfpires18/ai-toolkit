@@ -20,6 +20,23 @@ python audio/examples/tones.py   # one generated test source per category, proce
 
 `import` copies a file made outside the toolkit (ElevenLabs, Lyria, Flow Music, a recording) and writes `<name>.provenance.json` next to it plus a row in `assets.md`. The licence must be stated: empty or `unknown` exits 1 and copies nothing. The toolkit never calls a generation service; Lyria and Flow Music are import-only because their commercial terms are unverified.
 
+## Pin a tag
+
+Use from another repository: pin a tag (for example `audio-v0.1.0`, made by `scripts/release.sh`) or a full commit SHA, never `main`, and extract `audio/`, `common/` and `asset/source.py` (the `assets.md` row writer `import` uses; stdlib only, no Blender) into an ignored folder. Only this fetch uses the network and needs `gh` signed in with access to this private repository.
+
+1. Commit the pin as `Tools/audio-toolkit.ref` and ignore `Tools/.audio-toolkit/`.
+2. Fetch it once per clone and after each pin change (Git Bash):
+
+   ```bash
+   ref=$(cat Tools/audio-toolkit.ref); dest=Tools/.audio-toolkit
+   rm -rf "$dest" && mkdir -p "$dest"
+   gh api "repos/luisfpires18/ai-toolkits/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/audio/*' '*/common/*' '*/asset/source.py'
+   ```
+
+3. Run it from the copy: `python Tools/.audio-toolkit/audio/cli.py process raw/hit.wav --profile sfx --out Assets/Audio/sfx`.
+
+Upgrading means changing the pin in a reviewed PR.
+
 ## Profiles
 
 | Profile | Loudness | True peak | Rate | Channels | Format | Silence trim | Fades in / out | Duration |

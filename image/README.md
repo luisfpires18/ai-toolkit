@@ -24,6 +24,23 @@ python image/examples/pixel_art.py   # makes a sprite, fits it with nearest, che
 
 `sheet-check` is the Blender-free twin of `asset/cli.py sprite-check`: same checks, same issue texts. `asset/sprite.py` keeps its own Blender check.
 
+## Pin a tag
+
+Use from another repository: pin a tag (for example `image-v0.1.0`, made by `scripts/release.sh`) or a full commit SHA, never `main`, and extract `image/` and `common/` into an ignored folder. Only this fetch uses the network and needs `gh` signed in with access to this private repository.
+
+1. Commit the pin as `Tools/image-toolkit.ref` and ignore `Tools/.image-toolkit/`.
+2. Fetch it once per clone and after each pin change (Git Bash):
+
+   ```bash
+   ref=$(cat Tools/image-toolkit.ref); dest=Tools/.image-toolkit
+   rm -rf "$dest" && mkdir -p "$dest"
+   gh api "repos/luisfpires18/ai-toolkits/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/image/*' '*/common/*'
+   ```
+
+3. Install Pillow from `Tools/.image-toolkit/image/requirements.txt`, then run it from the copy: `python Tools/.image-toolkit/image/cli.py check art/icon.png --size 64x64`.
+
+Upgrading means changing the pin in a reviewed PR.
+
 ## Tests
 
 ```bash

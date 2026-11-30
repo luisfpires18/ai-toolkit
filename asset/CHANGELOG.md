@@ -2,6 +2,23 @@
 
 One entry per tag `asset-vX.Y.Z`, newest first. `asset.__version__` equals the newest entry; `asset/tests/test_version.py` checks it. Tags are never moved, so a fix to an earlier tag ships in the next one.
 
+## 0.9.0 - 2026-11-30
+
+Milestone M1, shared asset production platform (AIT-001 to AIT-015).
+
+- `scripts/blender.sh` takes a machine-wide lock, so only one headless Blender runs at a time (AIT-002).
+- `cli.py usage`: provider usage ledger with estimated and actual spend per provider (AIT-003, `common/usage.py`).
+- Rig contracts per character type, `contracts/rigs/humanoid.json` and `quadruped.json`, checked by `validate.rig_contract_issues` (AIT-005).
+- Retarget clips onto a contract skeleton (AIT-006).
+- `cli.py animation-check`: animation contracts with loop seam, root motion and foot slide checks and preview strips (AIT-007).
+- `cli.py atlas`: sprite atlases for Godot, RPG Maker MZ and Unity (AIT-008).
+- Engine playback check: Unity and Godot play the clips and sprites; recorded run passes 69/69 (AIT-009).
+- `cli.py validate --contract CLASS [--override FILE]`: processing contracts per asset class (AIT-010).
+- `cli.py source --provider` and `--record --provider` write `provenance.json` for Meshy and Tripo models; `provenance` fails without it (AIT-011).
+- Report output moved to `common/report.py`, shared with the audio and image toolkits (AIT-012).
+- `scripts/release.sh` checks version, changelog, tag, tree and tests before tagging (AIT-015).
+- The fetch steps now extract `common/` with `asset/`; `cli.py` imports `common`.
+
 ## 0.8.1 - 2026-11-30
 
 - `__version__` is now correct. Tags `asset-v0.7.0` and `asset-v0.8.0` both report `0.6.0`, so manifests and provenance stamps made with them carry the wrong version.
