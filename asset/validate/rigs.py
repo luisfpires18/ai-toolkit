@@ -1,10 +1,12 @@
-"""Armature, skin, clip and rigged-FBX checks."""
+"""Armature, skin, clip, rigged-FBX and rig-contract checks."""
+import json
 import re
 from pathlib import Path
 
 import bpy
 from mathutils import Vector
 
+from ..rig import skeleton
 from .mesh import mesh_issues, transform_issues
 
 
@@ -230,3 +232,38 @@ def rig_report(arm, meshes, max_bones=None, max_depth=None, max_influences=4, cl
     for action in anim.clips(arm):
         report[f"clip {action.name}"] = clip_issues(arm, action, tolerance)
     return report
+
+
+RIG_CONTRACTS = Path(__file__).resolve().parents[1] / "contracts" / "rigs"
+
+
+def rig_contract(type):
+    """The contract dict in contracts/rigs/<type>.json: required bones with parent, rest roll (a number fixes it,
+    null leaves it free) and Unity Humanoid / Godot SkeletonProfileHumanoid names ("unmapped" where none fits)."""
+    path = RIG_CONTRACTS / f"{type}.json"
+    if not path.is_file():
+        known = sorted(p.stem for p in RIG_CONTRACTS.glob("*.json"))
+        raise ValueError(f"no rig contract {type!r}; known: {known}")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def rig_contract_issues(arm, type):
+    """One issue per required bone of the <type> contract that is missing, has another parent, or has a rest roll
+    off the contract's fixed value. Extra bones pass. A bone whose expected parent is missing gets no parent issue,
+    so one missing bone reports once."""
+    if arm.type != "ARMATURE":
+        return [f"{arm.name} is a {arm.type}, not an armature"]
+    contract = rig_contract(type)
+    have = {name: (parent, roll) for name, parent, _, _, roll, _ in skeleton(arm)}
+    issues = []
+    for b in contract["bones"]:
+        name, parent, roll = b["name"], b["parent"], b.get("roll")
+        if name not in have:
+            issues.append(f"missing required {type} bone {name!r}")
+            continue
+        got_parent, got_roll = have[name]
+        if got_parent != parent and (parent is None or parent in have):
+            issues.append(f"bone {name!r} has parent {got_parent!r}, the {type} contract wants {parent!r}")
+        if roll is not None and abs(got_roll - roll) > contract["roll_tolerance"]:
+            issues.append(f"bone {name!r} has rest roll {got_roll:.4f}, the {type} contract fixes it at {roll}")
+    return issues

@@ -107,6 +107,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - skeleton(arm,decimals=) -> [(name,parent,head,tail,roll,deform)]: stable record
 - bind(mesh,arm,weights=,max_influences=) -> None: parent with auto or scripted weights
 - weights(mesh) -> [{group: weight}]: per vertex
+- examples/rigs.py: humanoid_bones() / quadruped_bones() -> [dict] and humanoid(name=) / quadruped(name=) -> arm, passing their contracts
 
 ## anim
 - clip(arm,name,keys,loop=,interpolation=) -> action: keyed clip on its own NLA track
@@ -148,5 +149,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - unreal_issues(obj) / godot_issues(obj,allow=): engine naming rules
 - manifest_issues(path) / urp_issues(data) / urp_unconsumed(data) -> [(map, why)]
 - bone_issues(arm,...) / skin_issues(mesh,arm,...) / clip_issues(arm,action,...) / fbx_rig_issues(path,arm,meshes,...) / rig_report(arm,meshes,...) -> {check: [issues]}
+- rig_contract_issues(arm,type): one issue per required bone of `contracts/rigs/<type>.json` (`humanoid`, `quadruped`) that is missing, has another parent or a rest roll off the fixed value; extra bones pass
+- rig_contract(type) -> dict: the contract; ValueError for an unknown type. Schema: `{type, description, names: {source: how its names map}, roll_tolerance (rad), why_unmapped?, bones: [{name, parent, roll (number fixes it, null frees it), unity (HumanBodyBones name or "unmapped"), godot (SkeletonProfileHumanoid name or "unmapped"), why_unmapped?}]}`
 - lod_issues(lods,max_deviation,max_normal_angle=,tolerance=)
 - draw_calls(objects) -> int / texture_memory(textures) -> bytes / budget(objects,textures=) -> dict / budget_report(objects,textures=,max_triangles=,max_draw_calls=,max_texture_mib=) -> {check: [issues]}
