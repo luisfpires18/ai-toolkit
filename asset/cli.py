@@ -6,6 +6,7 @@ the full report to disk (default asset/out/<command>/report.json, or --report FI
   python asset/cli.py engine smoke [--engines unity unreal godot] [--report FILE]  (system Python, no bpy)
   python asset/cli.py source <name> [--prompt P] [--yes | --free] [--blender]           (system Python, network)
   python asset/cli.py provenance [folders...]                                            (system Python)
+  python asset/cli.py usage [--report FILE]      (system Python; prints one line per provider, then the verdict)
   bash scripts/blender.sh asset/cli.py sprite <model> [--angles N] [--anims A B] [--frames F] [--size PX]
   bash scripts/blender.sh asset/cli.py sprite-check <sheet.png> --frame WxH [--grid CxR]
 
@@ -78,6 +79,17 @@ def provenance(args):
     """Every file under the asset folders needs an assets.md row with a source and a licence."""
     return finish("provenance", _source_module().provenance_issues(args.registry, args.folders),
                   {"folders": args.folders}, args.report)
+
+
+def usage_report(args):
+    """Per provider: allowance, this machine's estimated and actual spend, the provider's account balance."""
+    src = _source_module()
+    try:
+        issues, rows = src.usage.report(src.balances(os.environ))
+    except ValueError as error:  # an allowances file that is not {"provider": number}
+        return finish("usage", [str(error)], {}, args.report)
+    print("\n".join(src.usage.lines(rows)))
+    return finish("usage", issues, {"rows": rows}, args.report)
 
 
 def _size(text):
@@ -159,6 +171,9 @@ def parser():
     prov.add_argument("--registry", default="assets.md")
     prov.add_argument("--report", help="where to write the full report")
     prov.set_defaults(run=provenance)
+    spent = sub.add_parser("usage", help="allowance, local estimated and actual spend, account balance per provider")
+    spent.add_argument("--report", help="where to write the full report")
+    spent.set_defaults(run=usage_report)
     draw = sub.add_parser("sprite", help="render 2D sprite sheets from a 3D model")
     draw.add_argument("model")
     draw.add_argument("--angles", type=int, default=8)
