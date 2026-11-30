@@ -1,15 +1,21 @@
 # Engine smoke test for the Blender toolkit, run headless by asset/engines/smoke.py:
 #   godot --headless --path <fixture project> --script res://smoke.gd
 # Loads every GLB in the project, reports what Godot imported (and the .import settings of the textures named in
-# textures.json) as JSON to the path in the SMOKE_OUT environment variable. Facts only; compare.py decides.
+# textures.json), plays every clip in its AnimationPlayer for the clip's length and reports the final bone positions,
+# and loads every SpriteFrames .tres, as JSON to the path in the SMOKE_OUT environment variable. Facts only;
+# compare.py decides. Runs in _initialize, once the root is in the tree, so the AnimationPlayer can play.
 extends SceneTree
 
 
-func _init():
-	var report = {"engine": "godot", "version": Engine.get_version_info()["string"], "models": {}, "textures": {}}
+func _initialize():
+	var report = {"engine": "godot", "version": Engine.get_version_info()["string"], "models": {}, "textures": {},
+		"playback": {}, "sprites": {}}
 	for file in DirAccess.get_files_at("res://"):
 		if file.ends_with(".glb"):
 			report["models"][file] = model("res://" + file)
+			report["playback"][file] = playback("res://" + file)
+		if file.ends_with(".tres"):
+			report["sprites"][file] = sprites("res://" + file)
 	if FileAccess.file_exists("res://textures.json"):
 		var spec = JSON.parse_string(FileAccess.get_file_as_string("res://textures.json"))
 		for file in spec:
@@ -86,3 +92,52 @@ func model(path):
 			clips.append(String(clip))
 	clips.sort()
 	return {"meshes": meshes, "bones": bones, "clips": clips, "lod_group": 0}
+
+
+func to_scene(node, scene):
+	var xform = Transform3D()
+	while node != null and node != scene:
+		xform = node.transform * xform
+		node = node.get_parent()
+	return xform
+
+
+# Each clip played from the start for its own length by the engine's AnimationPlayer, then every bone's position.
+func playback(path):
+	var scene = load(path).instantiate()
+	root.add_child(scene)
+	var skeletons = scene.find_children("*", "Skeleton3D", true, false)
+	var clips = {}
+	for player in scene.find_children("*", "AnimationPlayer", true, false):
+		for clip in player.get_animation_list():
+			var animation = player.get_animation(clip)
+			player.play(clip)
+			player.seek(0.0, true)
+			player.advance(animation.length)
+			var pose = {}
+			for skeleton in skeletons:
+				var xform = to_scene(skeleton, scene)
+				for i in skeleton.get_bone_count():
+					pose[skeleton.get_bone_name(i)] = v(xform * skeleton.get_bone_global_pose(i).origin)
+			clips[String(clip)] = {"length": animation.length, "loop_mode": animation.loop_mode,
+				"position": player.current_animation_position, "played": animation.length, "pose": pose}
+			player.stop()
+	root.remove_child(scene)
+	scene.free()
+	return clips
+
+
+func sprites(path):
+	var frames = load(path)
+	if not frames is SpriteFrames:
+		return "not a SpriteFrames"
+	var animations = {}
+	for name in frames.get_animation_names():
+		var textured = 0
+		for i in frames.get_frame_count(name):
+			var texture = frames.get_frame_texture(name, i)
+			if texture != null and (not texture is AtlasTexture or texture.atlas != null):
+				textured += 1
+		animations[String(name)] = {"frames": frames.get_frame_count(name), "textured": textured,
+			"speed": frames.get_animation_speed(name), "loop": frames.get_animation_loop(name)}
+	return animations
