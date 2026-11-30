@@ -1,0 +1,8 @@
+{
+  "class": "environment",
+  "max_triangles": 125000,
+  "texture_sizes": [1024, 2048],
+  "min_lods": 1,
+  "rig_required": false,
+  "engine": "unity"
+}

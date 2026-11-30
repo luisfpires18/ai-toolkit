@@ -1,0 +1,8 @@
+{
+  "class": "building",
+  "max_triangles": 2000,
+  "texture_sizes": [512, 1024, 2048],
+  "min_lods": 2,
+  "rig_required": false,
+  "engine": "unity"
+}

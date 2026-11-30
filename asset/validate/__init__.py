@@ -22,6 +22,7 @@ from .manifests import (
     manifest_issues, _budget_entry_issues, _number, _lod_entry_issues, _rig_entry_issues, urp_issues, urp_unconsumed,
     _engine_entry_issues,
 )
+from .contracts import load_contract, contract_issues
 from .intersection import (
     DEFAULT_INTERSECTION_LIMIT, self_intersection_issues, _triangles_cross, _anticlockwise, _shared_area, _flatten,
     _inside,

@@ -1,0 +1,8 @@
+{
+  "class": "weapon",
+  "max_triangles": 3500,
+  "texture_sizes": [256, 512, 1024, 2048],
+  "min_lods": 1,
+  "rig_required": false,
+  "engine": "unity"
+}
