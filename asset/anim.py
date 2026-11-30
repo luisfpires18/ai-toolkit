@@ -9,7 +9,7 @@ import contextlib
 import re
 
 import bpy
-from mathutils import Euler, Quaternion
+from mathutils import Euler, Matrix, Quaternion
 
 _CHANNELS = {"location": "location", "rotation": "rotation_quaternion", "scale": "scale"}
 _BONE_PATH = re.compile(r'^pose\.bones\["((?:[^"\\]|\\.)*)"\]\.(location|rotation_quaternion|rotation_euler|'
@@ -158,3 +158,82 @@ def bone_path(data_path):
     """The bone a pose-bone curve animates, or None for any other data path."""
     match = _BONE_PATH.match(data_path)
     return match.group(1).replace('\\"', '"').replace("\\\\", "\\") if match else None
+
+
+def contract_bone_map(source_arm, type):
+    """{name: name} for every bone of source_arm that the rig contract of type ("humanoid", "quadruped") names:
+    the bone map for a source that already uses the contract's bone names."""
+    from . import validate
+
+    names = {b["name"] for b in validate.rig_contract(type)["bones"]}
+    return {b.name: b.name for b in source_arm.data.bones if b.name in names}
+
+
+def retarget(source_arm, target_arm, bone_map, suffix=None):
+    """Copy every clip of source_arm onto target_arm as a new clip named <clip><suffix> (default "@<target name>").
+
+    bone_map: {source bone: target bone}, e.g. contract_bone_map(). Each mapped target bone gets the source bone's
+    world-space rotation change from its rest pose, applied to the target's own rest pose, so differing rest poses
+    and bone lengths work. A mapped target root (no parent) also gets the source root's world translation scaled by
+    the ratio of the two roots' rest heights above their lowest mapped bone, so feet keep their contact. Every frame
+    of the clip's range is baked (linear), the range and the woo_loop flag are kept. Scale 1 and a straight (not
+    deformed) source object are assumed. Raises ValueError, before changing anything, on a bone_map bone the
+    armatures lack, two sources mapped to one target, or a source without clips.
+    Returns {"clips": [new actions], "unmapped_source": [source bones not in bone_map],
+    "unmapped_target": [target bones no source drives]}, both sorted.
+    """
+    src, dst = source_arm.data.bones, target_arm.data.bones
+    bad = [f"{s}->{t}" for s, t in bone_map.items() if s not in src or t not in dst]
+    if bad:
+        raise ValueError(f"bone_map names bones that {source_arm.name} or {target_arm.name} lacks: {bad}")
+    if len(set(bone_map.values())) != len(bone_map):
+        raise ValueError("bone_map maps two source bones to one target bone")
+    sources = clips(source_arm)
+    if not sources:
+        raise ValueError(f"{source_arm.name} has no clips")
+    suffix = f"@{target_arm.name}" if suffix is None else suffix
+    inverse = {t: s for s, t in bone_map.items()}
+    mws, mwt = source_arm.matrix_world, target_arm.matrix_world
+    to_target = mwt.to_3x3().inverted()
+    rest_s = {s: (mws @ src[s].matrix_local).to_3x3() for s in bone_map}
+    rest_t = {t: (mwt @ dst[t].matrix_local).to_3x3() for t in inverse}
+
+    def height(bones, mw, names):
+        z = [(mw @ bones[n].head_local).z for n in names]
+        return (mw @ bones[names[0]].head_local).z - min(z)
+
+    roots = [t for t in inverse if dst[t].parent is None]
+    ratio = 1.0
+    if roots and height(src, mws, [inverse[roots[0]], *bone_map]) > 1e-6:
+        ratio = height(dst, mwt, [roots[0], *inverse]) / height(src, mws, [inverse[roots[0]], *bone_map])
+    order = sorted(dst, key=lambda b: len(b.parent_recursive))
+    made = []
+    for action in sources:
+        keys = {t: [] for t in inverse}
+        with solo(source_arm, action) as scene:
+            for frame in frames(action):
+                scene.frame_set(frame)
+                pose = {}
+                for b in order:
+                    rel = b.parent.matrix_local.inverted() @ b.matrix_local if b.parent else b.matrix_local
+                    base = pose[b.parent.name] @ rel if b.parent else b.matrix_local
+                    position, rotation = base.translation, base.to_3x3()
+                    if b.name in inverse:
+                        s = inverse[b.name]
+                        world = mws @ source_arm.pose.bones[s].matrix
+                        rotation = to_target @ (world.to_3x3() @ rest_s[s].inverted()) @ rest_t[b.name]
+                        if b.parent is None:
+                            delta = world.translation - (mws @ src[s].matrix_local).translation
+                            position = b.matrix_local.translation + to_target @ (delta * ratio)
+                    pose[b.name] = Matrix.Translation(position) @ rotation.to_4x4()
+                    if b.name in inverse:
+                        parent = pose[b.parent.name] if b.parent else Matrix.Identity(4)
+                        basis = rel.inverted() @ parent.inverted() @ pose[b.name]
+                        channels = {"rotation": tuple(basis.to_quaternion().normalized())}
+                        if b.parent is None:
+                            channels["location"] = tuple(basis.translation)
+                        keys[b.name].append((frame, channels))
+        made.append(clip(target_arm, f"{action.name}{suffix}", keys, loop=bool(action.get("woo_loop")),
+                         interpolation="LINEAR"))
+    return {"clips": made, "unmapped_source": sorted(set(src.keys()) - set(bone_map)),
+            "unmapped_target": sorted(set(dst.keys()) - set(inverse))}
