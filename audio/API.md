@@ -6,6 +6,13 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 Prints one line, `PASS` or `FAIL: <first issue>`, writes the JSON report (default `audio/out/<command>/report.json`, or `--report F`). Exit 0 PASS, 1 FAIL, 2 usage error.
 - `process <file> --profile sfx|ui|voice|music|ambience --out D [--report F]` -> PASS | FAIL: writes `D/<stem>.<wav|ogg>`, records it in `D/manifest.json`, then checks it like `validate`. Refuses (exit 1, nothing written) when the output exists or would be the input.
 - `validate <file|folder> --profile P [--report F]` -> PASS | FAIL: checks one file, or every audio file under a folder. Each issue reads `<file>: <check>: <found>, <expected>`; checks are `readable`, `format`, `codec`, `sample_rate`, `channels`, `duration`, `loudness`, `true_peak`, `leading_silence`, `trailing_silence`.
+- `import <file> --source S --licence L [--dest D=audio] [--registry assets.md] [--tool T] [--model M] [--prompt P] [--voice-id V] [--characters N] [--credits N] [--issue I] [--report F]` -> PASS | FAIL: copies (never moves) a file made elsewhere to `D/<name>`, writes `D/<name>.provenance.json` (source, tool/model, prompt/voice id, characters/credits, licence, date, issue, sha256) and the `assets.md` row. An empty or `unknown` source or licence, a missing file, or a different file already at the target exits 1 with nothing copied. `--source elevenlabs --characters N` also adds one ledger line (`actual` N) at `${AI_TOOLKITS_STATE}`. Never calls a generation API; Lyria and Flow Music are import-only.
+- `provenance [folder=audio] [--report F]` -> PASS | FAIL: every audio file under the folder needs a `<name>.provenance.json` with a licence.
+
+## provenance
+- `provenance.import_audio(file, source, licence, dest, registry, details, env=None) -> (issues, result)`: the import above.
+- `provenance.check(folder) -> [issue]`: files without a record or licence.
+- `provenance.record_path(file) -> Path`: `<file>.provenance.json`.
 
 ## measure
 - `measure.profiles() -> {name: profile}`: `audio/profiles.json`.

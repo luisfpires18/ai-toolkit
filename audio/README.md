@@ -11,10 +11,14 @@ Turns source audio into game-ready files per category with FFmpeg, checks them, 
 ```bash
 python audio/cli.py process raw/hit.wav --profile sfx --out game/Assets/Audio/sfx
 python audio/cli.py validate game/Assets/Audio/sfx --profile sfx
+python audio/cli.py import raw/line.wav --source elevenlabs --licence "ElevenLabs Starter, commercial" --voice-id V --characters 120 --dest game/Assets/Audio/voice --registry game/assets.md
+python audio/cli.py provenance game/Assets/Audio   # FAIL on any audio file with no record
 python audio/examples/tones.py   # one generated test source per category, processed into audio/examples/out/<profile>/
 ```
 
 `process` writes `<out>/<stem>.<wav|ogg>` and refuses, with exit 1 and no file touched, when that file exists or is the input. Remove the old output yourself to redo it.
+
+`import` copies a file made outside the toolkit (ElevenLabs, Lyria, Flow Music, a recording) and writes `<name>.provenance.json` next to it plus a row in `assets.md`. The licence must be stated: empty or `unknown` exits 1 and copies nothing. The toolkit never calls a generation service; Lyria and Flow Music are import-only because their commercial terms are unverified.
 
 ## Profiles
 
