@@ -1,0 +1,37 @@
+{
+  "sfx": {
+    "why": "one-shot effects: mono so engines can place them in 3D, WAV so short sounds start with no decoder delay",
+    "loudness": -16, "true_peak": -1, "tolerance": 1,
+    "sample_rate": 48000, "channels": 1, "format": "wav", "codec": "pcm_s16le", "encode": ["-c:a", "pcm_s16le"],
+    "trim_silence": true, "silence_threshold_db": -60, "max_leading_silence": 0.05, "max_trailing_silence": 0.05,
+    "fade_in": 0.005, "fade_out": 0.02, "min_duration": 0.05, "max_duration": 10
+  },
+  "ui": {
+    "why": "clicks and confirms: mono WAV for instant start, quieter than effects, very short fades keep the attack",
+    "loudness": -18, "true_peak": -1, "tolerance": 1,
+    "sample_rate": 48000, "channels": 1, "format": "wav", "codec": "pcm_s16le", "encode": ["-c:a", "pcm_s16le"],
+    "trim_silence": true, "silence_threshold_db": -60, "max_leading_silence": 0.02, "max_trailing_silence": 0.05,
+    "fade_in": 0.002, "fade_out": 0.01, "min_duration": 0.02, "max_duration": 3
+  },
+  "voice": {
+    "why": "dialogue lines: mono WAV, as loud as effects; longer fades keep breaths soft",
+    "loudness": -16, "true_peak": -1, "tolerance": 1,
+    "sample_rate": 48000, "channels": 1, "format": "wav", "codec": "pcm_s16le", "encode": ["-c:a", "pcm_s16le"],
+    "trim_silence": true, "silence_threshold_db": -60, "max_leading_silence": 0.1, "max_trailing_silence": 0.3,
+    "fade_in": 0.01, "fade_out": 0.05, "min_duration": 0.3, "max_duration": 60
+  },
+  "music": {
+    "why": "streamed stereo tracks: Ogg Vorbis keeps long files small; no trim or fades so loop points stay intact",
+    "loudness": -18, "true_peak": -1, "tolerance": 1,
+    "sample_rate": 48000, "channels": 2, "format": "ogg", "codec": "vorbis", "encode": ["-c:a", "libvorbis", "-q:a", "6"],
+    "trim_silence": false, "silence_threshold_db": -60, "max_leading_silence": 0.5, "max_trailing_silence": 1.0,
+    "fade_in": 0, "fade_out": 0, "min_duration": 10, "max_duration": 900
+  },
+  "ambience": {
+    "why": "looping stereo beds: Ogg Vorbis, quietest category so it sits under everything; no trim or fades so loops stay seamless",
+    "loudness": -23, "true_peak": -1, "tolerance": 1,
+    "sample_rate": 48000, "channels": 2, "format": "ogg", "codec": "vorbis", "encode": ["-c:a", "libvorbis", "-q:a", "6"],
+    "trim_silence": false, "silence_threshold_db": -60, "max_leading_silence": 0.5, "max_trailing_silence": 0.5,
+    "fade_in": 0, "fade_out": 0, "min_duration": 5, "max_duration": 900
+  }
+}

@@ -1,0 +1,46 @@
+# Audio toolkit
+
+Turns source audio into game-ready files per category with FFmpeg, checks them, and records each in a `manifest.json`. It never plays sound and never changes the original. Agents read `API.md`.
+
+## Needs
+
+`ffmpeg` and `ffprobe` on `PATH` (tested with FFmpeg 8.1; CI uses Ubuntu's package). System Python, stdlib only.
+
+## Use
+
+```bash
+python audio/cli.py process raw/hit.wav --profile sfx --out game/Assets/Audio/sfx
+python audio/cli.py validate game/Assets/Audio/sfx --profile sfx
+python audio/examples/tones.py   # one generated test source per category, processed into audio/examples/out/<profile>/
+```
+
+`process` writes `<out>/<stem>.<wav|ogg>` and refuses, with exit 1 and no file touched, when that file exists or is the input. Remove the old output yourself to redo it.
+
+## Profiles
+
+| Profile | Loudness | True peak | Rate | Channels | Format | Silence trim | Fades in / out | Duration |
+|---|---|---|---|---|---|---|---|---|
+| sfx | -16 LUFS | -1 dBTP | 48 kHz | mono | WAV 16-bit | yes | 5 / 20 ms | 0.05 to 10 s |
+| ui | -18 LUFS | -1 dBTP | 48 kHz | mono | WAV 16-bit | yes | 2 / 10 ms | 0.02 to 3 s |
+| voice | -16 LUFS | -1 dBTP | 48 kHz | mono | WAV 16-bit | yes | 10 / 50 ms | 0.3 to 60 s |
+| music | -18 LUFS | -1 dBTP | 48 kHz | stereo | Ogg Vorbis q6 | no | none | 10 to 900 s |
+| ambience | -23 LUFS | -1 dBTP | 48 kHz | stereo | Ogg Vorbis q6 | no | none | 5 to 900 s |
+
+Why: 48 kHz is the native mix rate of Unity, Unreal and most output devices. Effects, UI and voice are mono so engines can place them in 3D, and WAV so short sounds start with no decoder delay. Music and ambience are long and streamed, so stereo Ogg Vorbis keeps them small; they are not trimmed or faded so loop points stay intact. Loudness targets are the recommended ones (sfx -16, ui -18, ambience -23, music -18, voice -16 LUFS, -1 dBTP); the owner confirms them at the end of M1. Tolerance is 1 LU.
+
+## How processing works
+
+1. Shape: resample to the profile rate, set the channel layout, trim leading and trailing silence below -60 dBFS, fade in and out.
+2. loudnorm pass 1 measures integrated loudness, true peak and range of the shaped audio.
+3. loudnorm pass 2 applies those values in linear mode (one gain for the whole file), then encodes.
+4. The written file is measured again and checked like `validate`; the manifest records source hash, profile, FFmpeg version, filter and measured loudness.
+
+Limits: clips shorter than 3 s are measured looped to 3 s, because integrated loudness needs 400 ms blocks. loudnorm falls back to dynamic mode when one gain would push the true peak over the limit; the manifest's `normalization` field says which mode ran.
+
+## Test
+
+```bash
+python -m unittest discover -s audio/tests
+```
+
+Tests generate tones with FFmpeg's `lavfi` sources and skip with a message when FFmpeg is not on `PATH`.
