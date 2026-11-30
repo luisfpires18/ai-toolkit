@@ -1,0 +1,22 @@
+{
+  "type": "quadruped",
+  "description": "Clips every quadruped mount ships with. Only walk is required. Feet are the four Leg*_Foot bones, whose tails are the hoof points.",
+  "fps": 24,
+  "root": "Body",
+  "feet": ["LegFL_Foot", "LegFR_Foot", "LegBL_Foot", "LegBR_Foot"],
+  "thresholds": {
+    "loop_seam_m": 0.01,
+    "loop_seam_deg": 2.0,
+    "foot_slide_m": 0.02,
+    "foot_contact_height_m": 0.005,
+    "in_place_travel_m": 0.02,
+    "root_motion_min_m": 0.1,
+    "root_motion_off_axis_m": 0.05
+  },
+  "required": ["walk"],
+  "clips": {
+    "walk": {"loop": true, "root_motion": "in_place"},
+    "idle": {"loop": true, "root_motion": "in_place"}
+  },
+  "default_clip": {"loop": false, "root_motion": "in_place"}
+}

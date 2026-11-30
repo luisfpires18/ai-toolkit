@@ -6,7 +6,10 @@ joints onto its own mesh; retargeting (AIT-006) maps clips between these names.
 
   bash scripts/blender.sh asset/examples/rigs.py
 
-Builds both, prints each check and exits 1 when one fails.
+Builds both, prints each check and exits 1 when one fails. Also writes asset/examples/out/humanoid.glb: the humanoid
+with one clip, walk (in place, looping, frames 1..25, 24 fps), for the animation checks and the engine playback check:
+
+  bash scripts/blender.sh asset/cli.py animation-check asset/examples/out/humanoid.glb --type humanoid
 """
 import sys
 from pathlib import Path
@@ -14,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from asset import anim, reset_scene, rig, validate  # noqa: E402
+from asset import anim, export, reset_scene, rig, validate  # noqa: E402
 
 
 def humanoid_bones():
@@ -77,6 +80,13 @@ def walk(arm, name="walk", loop=True, length=24):
     return anim.clip(arm, name, table, loop=loop)
 
 
+def export_humanoid(path=ROOT / "asset" / "examples" / "out" / "humanoid.glb"):
+    """A new humanoid() with walk() on an NLA track, exported as a GLB (armature and clips, no mesh)."""
+    arm = humanoid()
+    walk(arm)
+    return export.gltf(path, [arm], export_animations=True, export_animation_mode="NLA_TRACKS")
+
+
 def main():
     reset_scene()
     report = {}
@@ -84,6 +94,7 @@ def main():
         arm = build()
         report[f"{kind}: contract"] = validate.rig_contract_issues(arm, kind)
         report[f"{kind}: bones"] = validate.bone_issues(arm)
+    print(f"wrote {export_humanoid()}")
     for check, issues in report.items():
         print(f"{check}: {'ok' if not issues else issues}")
     return 0 if validate.passed(report) else 1

@@ -9,6 +9,7 @@ the full report to disk (default asset/out/<command>/report.json, or --report FI
   python asset/cli.py usage [--report FILE]      (system Python; prints one line per provider, then the verdict)
   bash scripts/blender.sh asset/cli.py sprite <model> [--angles N] [--anims A B] [--frames F] [--size PX]
   bash scripts/blender.sh asset/cli.py sprite-check <sheet.png> --frame WxH [--grid CxR]
+  bash scripts/blender.sh asset/cli.py animation-check <model> --type humanoid|quadruped [--out D]
 
 Agents call this contract and read API.md; they do not read the modules.
 """
@@ -142,6 +143,37 @@ def engine_smoke(args):
                                            "versions": summary["versions"]}, args.report)
 
 
+def animation_check(args):
+    """Check a rigged .glb, .fbx or .blend's clips against the animation contract of --type, and render one preview
+    strip per clip to OUT/<model>_<clip>.png."""
+    sys.path.insert(0, str(ROOT))
+    import bpy
+    from asset import anim, render, reset_scene, validate  # imports bpy: run through scripts/blender.sh
+    model = Path(args.model)
+    try:
+        if model.suffix.lower() == ".blend":
+            bpy.ops.wm.open_mainfile(filepath=str(model))
+        else:
+            reset_scene()
+            load = {".glb": bpy.ops.import_scene.gltf, ".gltf": bpy.ops.import_scene.gltf,
+                    ".fbx": bpy.ops.import_scene.fbx}.get(model.suffix.lower())
+            if load is None:
+                raise ValueError(f"cannot load {model.name}: use .glb, .gltf, .fbx or .blend")
+            load(filepath=str(model))
+        arms = [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]
+        if not arms:
+            raise ValueError(f"no armature in {model.name}")
+        report = validate.animation_report(arms[0], args.type)
+        previews = {}
+        if arms[0].animation_data:
+            render.studio(samples=8, resolution=(256, 256))
+            for action in anim.clips(arms[0]):
+                previews[action.name] = str(render.clip_strip(arms[0], action, Path(args.out) / f"{model.stem}_{action.name}.png"))
+    except (OSError, ValueError, RuntimeError) as error:
+        return finish("animation-check", [f"{type(error).__name__}: {error}"], {"model": str(model)}, args.report)
+    return finish("animation-check", report.pop("issues"), {"model": str(model), **report, "previews": previews}, args.report)
+
+
 def parser():
     top = argparse.ArgumentParser(prog="cli.py", description=__doc__.split("\n\n")[0])
     sub = top.add_subparsers(dest="command", required=True)
@@ -190,6 +222,12 @@ def parser():
     check2d.add_argument("--grid", help="expected columns x rows")
     check2d.add_argument("--report", help="where to write the full report")
     check2d.set_defaults(run=sprite_check)
+    clips = sub.add_parser("animation-check", help="check a rigged model's clips against the animation contract")
+    clips.add_argument("model")
+    clips.add_argument("--type", required=True, help="character type: humanoid or quadruped")
+    clips.add_argument("--out", default=str(OUT / "animation-check"), help="folder for the preview PNGs")
+    clips.add_argument("--report", help="where to write the full report")
+    clips.set_defaults(run=animation_check)
     return top
 
 
