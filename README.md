@@ -27,7 +27,7 @@ Every toolkit in this repository has:
 
 ## Pin a tag in a game
 
-Games pin a release tag, such as `asset-v0.7.0`, or a full commit SHA. Paths in this repository can change between tags, so never track `main`. Fetch the pinned ref into an ignored folder and add that folder to `sys.path`; the steps are in `asset/README.md`, "Use from another repository".
+Games pin a release tag, such as `asset-v0.7.0`, or a full commit SHA. Paths in this repository can change between tags, so never track `main`. Fetch the pinned ref into an ignored folder and add that folder to `sys.path`; the steps are in each toolkit README, "Pin a tag". Tags are `<toolkit>-vX.Y.Z`, made by `bash scripts/release.sh <toolkit> <version>` after `--check` passes; `RELEASE_SKIP_TESTS=1` skips the toolkit tests and is only for `scripts/release_test.sh`.
 
 ## Run the tests
 
