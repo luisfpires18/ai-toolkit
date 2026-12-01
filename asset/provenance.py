@@ -37,8 +37,9 @@ def ledger_cost(entries, provider, task_id):
     return None, None
 
 
-def write(folder, provider, model_version, task_id, prompt, licence, estimated=None, actual=None, unit=None):
-    """Write folder/provenance.json (folder is made); returns its path."""
+def write(folder, provider, model_version, task_id, prompt, licence, estimated=None, actual=None, unit=None,
+          reference=None):
+    """Write folder/provenance.json (folder is made); returns its path. reference: a reference.json dict or None."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     model = next((p for p in sorted(folder.iterdir()) if p.suffix.lower() in MODEL_SUFFIXES), None)
@@ -47,6 +48,8 @@ def write(folder, provider, model_version, task_id, prompt, licence, estimated=N
             "date": time.strftime("%Y-%m-%d", time.gmtime()), "toolkit": toolkit_ref(),
             "file": model.name if model else None,
             "sha256": hashlib.sha256(model.read_bytes()).hexdigest() if model else None}
+    if reference:  # the key is absent without one: provenance.json of M1 assets keeps its fields
+        data["reference"] = reference
     path = folder / NAME
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return path

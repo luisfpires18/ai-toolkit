@@ -1,7 +1,7 @@
 """The provider adapter interface and the HTTP helpers every adapter shares. System Python, stdlib only, no bpy.
 
 A job is a dict: provider, operation ("text-to-3d"), model (None: the adapter's default), settings ({}), reference
-(None), prompt, name and out (the asset folder). An adapter only ever talks to its own provider: a missing key, a short
+(None, or a reference.json dict), class (optional: "character" turns on the pose gate), prompt, name and out (the asset folder). An adapter only ever talks to its own provider: a missing key, a short
 balance or a provider error raises ProviderError naming it, and nothing hands the job to another provider.
 """
 import json
@@ -11,7 +11,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder that holds common/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # asset/: reference.py is stdlib only
 from common import prices  # noqa: E402
+import reference  # noqa: E402
 
 POLL = 10  # seconds between task polls; tests set 0
 TIMEOUT = 1800
@@ -63,6 +65,7 @@ class Provider:
     capabilities = {}  # operation -> the default model, as written to provenance.json
     price_models = {}  # operation -> the prices.json model key (default: "default")
     price_steps = {}  # operation -> the prices.json operations it is made of (default: the operation itself)
+    native_pose = False  # True: the provider poses a character itself (a T-pose mode), so a stance reference passes
 
     def __init__(self, env=None):
         self.env = env or {}
@@ -94,6 +97,9 @@ class Provider:
             raise self.fail(f"cannot do {op} (offers: {', '.join(self.capabilities)})")
         if job.get("model") not in (None, self.capabilities[op]):
             raise self.fail(f"model {job['model']!r} cannot be chosen yet for {op}")
+        issues = reference.pose_issues(job.get("class"), job.get("reference"), self)
+        if issues:
+            raise ProviderError("; ".join(issues))
         if self.key_variable and not self.key:
             raise self.fail(f"{self.key_variable} not set")
         price = self.price(op, job.get("model"))

@@ -5,6 +5,7 @@ the full report to disk (default asset/out/<command>/report.json, or --report FI
   bash scripts/blender.sh asset/cli.py validate <manifest.json> [--contract CLASS [--override FILE]] [--report FILE]   (needs Blender: imports bpy)
   python asset/cli.py engine smoke [--engines unity unreal godot] [--report FILE]  (system Python, no bpy)
   python asset/cli.py source <name> [--provider meshy|tripo|polyhaven] [--prompt P] [--yes] [--blender]   (system Python, network)
+  python asset/cli.py reference record <image> --entry E --image-id I --pose tpose|stance|none [--out D]
   python asset/cli.py provenance [folders...]                                            (system Python)
   python asset/cli.py usage [--report FILE]      (system Python; prints one line per provider, then the verdict)
   bash scripts/blender.sh asset/cli.py sprite <model> [--angles N] [--anims A B] [--frames F] [--size PX]
@@ -76,8 +77,11 @@ def source(args):
                               args.report)
             report["accepted"] = args.task_id
         if args.provider in src.PAID_SOURCES:  # a model made through the Meshy or Tripo MCP
-            report["provenance"] = str(src.record_provenance(args.out, args.name, args.provider, args.task_id,
-                                                             args.prompt, args.model, args.licence))
+            try:
+                report["provenance"] = str(src.record_provenance(args.out, args.name, args.provider, args.task_id,
+                                                                 args.prompt, args.model, args.licence, None, args.reference))
+            except (OSError, ValueError) as error:  # bad --reference file
+                return finish("source", [f"--reference: {error}"], report, args.report)
         return finish("source", [], report, args.report)
     try:
         issues, report = src.source(args.name, args.out, args.registry, args.prompt, os.environ, args.yes, args.free,
@@ -234,12 +238,14 @@ def parser():
     get.add_argument("--provider", choices=["meshy", "tripo", "polyhaven"], help="the owner's provider (wins over "
                      "ASSET_PROVIDER and .ai/PROJECT.md asset_provider:); with --record, the one that made the model "
                      "(meshy or tripo write provenance.json)")
+    get.add_argument("--reference", help="with --record --provider: a reference.json to put in provenance.json")
     get.add_argument("--task-id", help="provider task id for --record --provider")
     get.add_argument("--model", help="model version for --record --provider")
     get.add_argument("--out", default="assets", help="the model goes to OUT/<name>/")
     get.add_argument("--registry", default="assets.md")
     get.add_argument("--report", help="where to write the full report")
     get.set_defaults(run=source)
+    _source_module().ref_module.add_parser(sub, finish)
     prov = sub.add_parser("provenance", help="every asset file has an assets.md row with source and licence")
     prov.add_argument("folders", nargs="*", default=["assets"])
     prov.add_argument("--registry", default="assets.md")
