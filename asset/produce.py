@@ -8,8 +8,9 @@ Without an `input` the run stops after plan: it writes <out>/plan.json (the adap
 is checked on the exported manifest, so it runs after export. Never falls back to another provider.
 
 Job JSON (paths relative to the job file):
-  {"name", "class", "reference": reference.json, "provider"?: meshy|tripo (else ASSET_PROVIDER, .ai/PROJECT.md),
-   "prompt"?, "overrides"?: {"profile", "recipe", "contract"} (a game's override files),
+  {"name", "class", "reference": reference.json, "provider"?: meshy|tripo|polyhaven (else ASSET_PROVIDER,
+   .ai/PROJECT.md), "prompt"?, "asset_id"?: a Poly Haven model id for the plan,
+   "overrides"?: {"profile", "recipe", "contract"} (a game's override files),
    "input"?: a recorded result for Provider.record ({"file" | "model_url", "task_id", "model", ...}, or
              {"result": result.json}), "out"?: folder (default <job dir>/<name>)}
 
@@ -23,7 +24,7 @@ PROVIDER_STAGES = ("plan", "record", "correct")
 STAGES = ("reference", "plan", "record", "correct", "normalize", "uv_bake", "palette", "lod", "rig", "animation",
           "export", "contract", "evidence")
 STOPPERS = ("reference", "plan", "record", "correct")  # a failure here leaves nothing worth processing
-KEYS = {"name", "class", "reference", "provider", "prompt", "overrides", "input", "out"}
+KEYS = {"name", "class", "reference", "provider", "prompt", "overrides", "input", "out", "asset_id"}
 OVERRIDES = {"profile", "recipe", "contract"}
 
 

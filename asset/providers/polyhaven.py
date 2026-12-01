@@ -46,6 +46,16 @@ def ask_links(name):
 class PolyHaven(base.Provider):
     name, label, licence = "polyhaven", "Poly Haven", "CC0"
     capabilities = {"text-to-3d": "CC0 library match by name (no generation)"}
+    profiles = False
+
+    def plan(self, job):
+        """The library fetch produce waits on: search words (from the name, else the prompt), the asset id when the job
+        names one, CC0, cost 0. Read-only and offline: the search runs when the agent fetches."""
+        asset_id = job.get("asset_id")
+        return {"provider": self.name, "operation": "library-fetch", "model": None, "cost": 0, "unit": None,
+                "balance": None, "licence": self.licence, "asset_id": asset_id,
+                "search": sorted(words(job.get("name") or job.get("prompt") or "")),
+                "fetch": f"{POLYHAVEN}/files/{asset_id}" if asset_id else f"{POLYHAVEN}/assets?t=models"}
 
     def price(self, op, model=None):
         return {"cost": 0, "unit": None}

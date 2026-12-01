@@ -2,11 +2,11 @@
 the full report to disk (default asset/out/<command>/report.json, or --report FILE). Exit codes: 0 PASS, 1 FAIL,
 2 usage error.
 
-  bash scripts/blender.sh asset/cli.py validate <manifest.json> [--contract CLASS [--override FILE]] [--report FILE]   (needs Blender: imports bpy)
+  bash scripts/blender.sh asset/cli.py validate <manifest.json> [--contract CLASS [--override FILE]] [--legacy FILE] [--report FILE]   (needs Blender: imports bpy)
   python asset/cli.py engine smoke [--engines unity unreal godot] [--report FILE]  (system Python, no bpy)
   python asset/cli.py source <name> [--provider meshy|tripo|polyhaven] [--prompt P] [--yes] [--blender]   (system Python, network)
   python asset/cli.py reference record <image> --entry E --image-id I --pose tpose|stance|none [--out D]
-  python asset/cli.py provenance [folders...]                                            (system Python)
+  python asset/cli.py provenance [folders...] [--legacy FILE]                                      (system Python)
   python asset/cli.py usage [--report FILE]      (system Python; prints one line per provider, then the verdict)
   bash scripts/blender.sh asset/cli.py sprite <model> [--angles N] [--anims A B] [--frames F] [--size PX]
   bash scripts/blender.sh asset/cli.py sprite-check <sheet.png> --frame WxH [--grid CxR]
@@ -245,12 +245,12 @@ def parser():
     get.add_argument("--registry", default="assets.md")
     get.add_argument("--report", help="where to write the full report")
     get.set_defaults(run=source)
-    for hook in (_source_module().ref_module, *map(__import__, ("generation", "recipe", "palette", "produce"))): hook.add_parser(sub, finish)
     prov = sub.add_parser("provenance", help="every asset file has an assets.md row with source and licence")
     prov.add_argument("folders", nargs="*", default=["assets"])
     prov.add_argument("--registry", default="assets.md")
     prov.add_argument("--report", help="where to write the full report")
     prov.set_defaults(run=provenance)
+    for hook in (_source_module().ref_module, *map(__import__, ("generation", "recipe", "palette", "produce", "legacy"))): hook.add_parser(sub, finish)
     spent = sub.add_parser("usage", help="allowance, local estimated and actual spend, account balance per provider")
     spent.add_argument("action", nargs="?", choices=["reconcile"], help="reconcile: match balance drops to ledger lines")
     spent.add_argument("--report", help="where to write the full report")

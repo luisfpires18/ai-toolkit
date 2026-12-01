@@ -18,6 +18,8 @@ IMAGES = (".png", ".jpg", ".jpeg")
 
 
 def _profile(run):
+    if not run.adapter.profiles:  # a library (Poly Haven) generates nothing, so it has no generation profile
+        return {"operation": None, "model": None}
     return generation.load(run.provider, run.job["class"], run.job["overrides"].get("profile"))
 
 
@@ -48,7 +50,8 @@ def plan(run):
     planned = run.adapter.plan({"provider": run.provider, "operation": profile["operation"],
                                 "model": profile.get("model"), "settings": profile, "class": job["class"],
                                 "reference": run.reference, "out": str(job["out"] / "source"),
-                                "prompt": job.get("prompt") or job["name"]})
+                                "prompt": job.get("prompt") or job["name"], "name": job["name"],
+                                "asset_id": job.get("asset_id")})
     path = job["out"] / "plan.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(planned, indent=2, default=str) + "\n", encoding="utf-8")
