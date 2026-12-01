@@ -130,6 +130,11 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - weights(mesh) -> [{group: weight}]: per vertex
 - examples/rigs.py: humanoid_bones() / quadruped_bones() -> [dict] and humanoid(name=) / quadruped(name=) -> arm, passing their contracts; walk(arm,name=,loop=,length=) -> action: 24-frame walk in place on a humanoid(), the test clip for retargeting
 
+## autorig (`autorig.py`; free humanoid auto-rig: T-pose only, facing -Y, +Z up, left on +X, modifiers applied)
+- landmarks(mesh) -> {name: (x,y,z)}: world-space joints from bounds and cross-sections (edge/plane crossings split into runs at gaps over GAP 0.02 x height): crotch = first height where the two leg runs merge, hips HIP_RISE 0.1 of crotch-to-neck above it; ankle = first height where the leg's Y run is under ANKLE 0.6 x foot length, toe = foot's lowest Y; arm height = mean Z of the outer ARM_TIP 0.05 x height, shoulder = first X walking in from the tip where the Z run passes SHOULDER 2 x the median arm thickness; elbow/wrist at ELBOW 0.43 / WRIST 0.83 of shoulder-to-tip, knee halfway hip-to-ankle (proportions of examples/rigs.py); neck base = first height above the arms under NECK 0.6 x torso width, head base where it widens past HEAD 1.3 x the narrowest neck (else HEAD_FALLBACK 0.3), head top = top. Keys: hips, neck, head, head_top, head_front, and Left/Right + hip, knee, ankle, toe, clavicle, shoulder, elbow, wrist, hand_tip. ValueError naming the landmark: no two legs, X extent under T_POSE 0.6 x height (arms down), feet reaching farther behind the ankle than in front (facing +Y), no shoulder or neck
+- bones(marks) -> [dict]: the humanoid contract's 24 bones, roll 0, head_end/headfront non-deform, as humanoid_bones()
+- place(mesh,name=,collection=) -> arm: rig.armature(name, bones(landmarks(mesh))); passes `rig_contract_issues(arm,'humanoid')`; scene unchanged on ValueError
+
 ## anim
 - clip(arm,name,keys,loop=,interpolation=) -> action: keyed clip on its own NLA track
 - clips(arm) -> [action]: in track order
