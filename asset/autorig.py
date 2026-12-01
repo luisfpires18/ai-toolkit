@@ -1,4 +1,5 @@
 """Free humanoid auto-rig: the 24-bone humanoid contract skeleton placed from mesh landmarks, at no credit cost.
+Skin weights (preflight, bone heat, donor transfer) are in autorig_weights.py and re-exported here.
 
 place(mesh) reads only the mesh's world-space vertices and edges and returns a new armature whose bone names, parents
 and rest roll (0) are those of asset/contracts/rigs/humanoid.json, so it passes validate.rig_contract_issues(arm,
@@ -25,6 +26,7 @@ example humanoid (examples/rigs.py), not read from the mesh. Tested on Blender 5
 import numpy as np
 
 from . import rig
+from .autorig_weights import MAX_UNWEIGHTED, preflight, unweighted, weigh  # noqa: F401 (re-exported)
 
 GAP = 0.02
 STEP = 0.005  # section spacing, x H
