@@ -4,8 +4,8 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 
 ## CLI (`audio/cli.py`)
 Prints one line, `PASS` or `FAIL: <first issue>`, writes the JSON report (default `audio/out/<command>/report.json`, or `--report F`). Exit 0 PASS, 1 FAIL, 2 usage error.
-- `process <file> --profile sfx|ui|voice|music|ambience --out D [--report F]` -> PASS | FAIL: writes `D/<stem>.<wav|ogg>`, records it in `D/manifest.json`, then checks it like `validate`. Refuses (exit 1, nothing written) when the output exists or would be the input.
-- `validate <file|folder> --profile P [--report F]` -> PASS | FAIL: checks one file, or every audio file under a folder. Each issue reads `<file>: <check>: <found>, <expected>`; checks are `readable`, `format`, `codec`, `sample_rate`, `channels`, `duration`, `loudness`, `true_peak`, `leading_silence`, `trailing_silence`.
+- `process <file> --profile sfx|ui|voice|music|music_loop|ambience --out D [--length S | --bpm B --bars N [--beats-per-bar 4]] [--report F]` -> PASS | FAIL: writes `D/<stem>.<wav|ogg>`, records it in `D/manifest.json`, then checks it like `validate`. Refuses (exit 1, nothing written) when the output exists or would be the input, or when a loop source is shorter than length + crossfade. The loop options need a profile with a `loop` block; without them `music_loop` loops the whole source.
+- `validate <file|folder> --profile P [--length S | --bpm B --bars N [--beats-per-bar 4]] [--report F]` -> PASS | FAIL: checks one file, or every audio file under a folder. Each issue reads `<file>: <check>: <found>, <expected>`; checks are `readable`, `format`, `codec`, `sample_rate`, `channels`, `duration`, `loudness`, `true_peak`, `leading_silence`, `trailing_silence`; a `loop` profile adds `seam_step`, `seam_rms`, `seam_spectral`, `seam` (unreadable seam) and, with a length, `loop_length`.
 - `import <file> --source S --licence L [--dest D=audio] [--registry assets.md] [--tool T] [--model M] [--prompt P] [--voice-id V] [--characters N] [--credits N] [--issue I] [--report F]` -> PASS | FAIL: copies (never moves) a file made elsewhere to `D/<name>`, writes `D/<name>.provenance.json` (source, tool/model, prompt/voice id, characters/credits, licence, date, issue, sha256) and the `assets.md` row. An empty or `unknown` source or licence, a missing file, or a different file already at the target exits 1 with nothing copied. `--source elevenlabs --characters N` also adds one ledger line (`actual` N) at `${AI_TOOLKITS_STATE}`. Never calls a generation API; Lyria and Flow Music are import-only.
 - `provenance [folder=audio] [--report F]` -> PASS | FAIL: every audio file under the folder needs a `<name>.provenance.json` with a licence.
 
@@ -21,11 +21,18 @@ Prints one line, `PASS` or `FAIL: <first issue>`, writes the JSON report (defaul
 - `measure.ffmpeg_version() -> str`: first line of `ffmpeg -version`.
 - `measure.probe(path) -> {format, codec, sample_rate, channels, duration}`: ffprobe, first audio stream.
 - `measure.loudness(path, threshold_db=-60, facts=None) -> {integrated_lufs, true_peak_dbtp, lra, thresh, offset, leading_silence, trailing_silence}`: loudnorm and silencedetect in one pass. Clips under 3 s are measured looped to 3 s.
-- `measure.check(path, profile) -> (issues, facts)`: every check above against one profile.
+- `measure.check(path, profile, length=None) -> (issues, facts)`: every check above against one profile; a `loop` profile adds `loop.check`.
 - `measure.audio_files(target) -> [Path]`: the file, or the audio files under a folder, sorted.
 
+## loop
+- `loop.length(seconds=None, bpm=None, bars=None, beats=4) -> float | None`: loop length from seconds or tempo and bars.
+- `loop.cut(path, settings, seconds, rate, channels) -> (graph, samples, reason)`: filter graph `[0:a]`..`[o]` that cuts the loop from a WAV with a crossfade or zero-crossing seam; `reason` set (graph None) when it cannot.
+- `loop.seam(path, facts) -> {seam_step_ratio, seam_rms_db, seam_spectral}`: seam measures from 2 x 2048 samples each side.
+- `loop.check(path, settings, facts, expected=None) -> [issue]`: seam issues and `loop_length`; adds the measures to `facts`.
+- `loop.samples(path) -> int`, `loop.pcm(path, channels, trim="", tail=None) -> [[float]]`: exact sample count; decoded float samples per channel.
+
 ## process
-- `process.process(source, name, profile, out) -> (issues, report)`: refusal check, shape, loudnorm pass 1 (measure) and pass 2 (linear), encode, check, manifest entry.
+- `process.process(source, name, profile, out, length=None) -> (issues, report)`: refusal check, shape, loop cut (`loop` profiles), loudnorm pass 1 (measure) and pass 2 (linear), encode, check, manifest entry.
 - `process.shape(profile) -> str`: filter chain before loudness: `aresample`, `aformat`, `silenceremove`, `afade` (the end is trimmed and faded reversed).
 - `process.second_pass(profile, measured) -> str`: loudnorm with pass 1's values, `linear=true`.
 - `process.target(source, out, profile) -> Path`: `<out>/<stem>.<format>`.
@@ -34,7 +41,7 @@ Prints one line, `PASS` or `FAIL: <first issue>`, writes the JSON report (defaul
 - `process.sha256(path) -> str`.
 
 ## manifest.json
-`{"schema": 1, "files": {"<output name>": {source, source_sha256, sha256, profile, settings, ffmpeg, filter, normalization, pass1, measured}}}`; `measured` is read from the written file: `integrated_lufs, true_peak_dbtp, lra, duration, leading_silence, trailing_silence`.
+`{"schema": 1, "files": {"<output name>": {source, source_sha256, sha256, profile, settings, ffmpeg, filter, normalization, pass1, measured}}}`; `measured` is read from the written file: `integrated_lufs, true_peak_dbtp, lra, duration, leading_silence, trailing_silence`, plus `seam_step_ratio, seam_rms_db, seam_spectral` for a loop. A loop entry also has `loop: {length, samples, seam, filter}`.
 
 ## profiles.json
-Per profile: `loudness` (integrated LUFS), `true_peak` (dBTP), `tolerance` (LU), `sample_rate`, `channels`, `format`, `codec`, `encode` (FFmpeg codec arguments), `trim_silence`, `silence_threshold_db`, `max_leading_silence`, `max_trailing_silence` (s), `fade_in`, `fade_out` (s), `min_duration`, `max_duration` (s), `why`.
+Per profile: `loudness` (integrated LUFS), `true_peak` (dBTP), `tolerance` (LU), `sample_rate`, `channels`, `format`, `codec`, `encode` (FFmpeg codec arguments), `trim_silence`, `silence_threshold_db`, `max_leading_silence`, `max_trailing_silence` (s), `fade_in`, `fade_out` (s), `min_duration`, `max_duration` (s), `why`. Optional `loop`: `seam` (`crossfade` | `zero_crossing`), `crossfade` (s), `metadata` (write `LOOPSTART`/`LOOPLENGTH`), `length_tolerance` (s), `max_seam_step_ratio`, `max_seam_rms_db`, `max_seam_spectral`.
