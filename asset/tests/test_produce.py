@@ -1,11 +1,13 @@
 """produce: one job through every stage for a recorded Meshy and Tripo result (synthetic meshes). Offline: urlopen
 raises and the balances are mocked."""
+import io
 import json
 import os
 import shutil
 import tempfile
 import unittest
 import urllib.request
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -13,7 +15,7 @@ import bmesh
 import bpy
 import numpy as np
 
-from asset import export, materials, palette, produce, reference, reset_scene
+from asset import cli, export, materials, palette, produce, reference, reset_scene
 from asset.providers import meshy, tripo
 
 REAL_BALANCE = meshy.Meshy.balance  # setUp mocks it; keyless tests need the real one
@@ -139,6 +141,19 @@ class Produce(unittest.TestCase):
         self.assertEqual(plan["mcp"]["tool"], "meshy_image_to_3d")
         self.assertIsNone(plan["rest"])
         self.assertEqual(set(plan["billing"]), {"mcp", "rest"})
+
+    def test_produce_polyhaven_plans_a_free_library_fetch_without_a_profile(self):
+        report = produce.produce(self.job("ph", provider="polyhaven", asset_id="wooden_crate_01"), {})
+        self.assertEqual((report["status"], report["issues"], report["provider"]), ("WAIT", [], "polyhaven"))
+        plan = json.loads((self.dir / "ph" / "plan.json").read_text())
+        self.assertEqual((plan["operation"], plan["cost"], plan["licence"]), ("library-fetch", 0, "CC0"))
+        self.assertEqual((plan["search"], plan["asset_id"]), (["crate"], "wooden_crate_01"))
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"ASSET_PROVIDER": "meshy"}), redirect_stdout(out):  # the job's wins
+            self.assertEqual(cli.main(["produce", str(self.job("ph_cli", provider="polyhaven"))]), 0)
+        self.assertTrue(out.getvalue().startswith("WAIT: "), out.getvalue())
+        plan = json.loads((self.dir / "ph_cli" / "plan.json").read_text())
+        self.assertEqual((plan["provider"], plan["cost"], plan["asset_id"]), ("polyhaven", 0, None))
 
     def test_produce_refuses_a_changed_reference_and_no_provider(self):
         report = produce.produce(self.job("noprov"), {})

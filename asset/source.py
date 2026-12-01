@@ -4,17 +4,21 @@ The owner selects the provider (meshy, tripo or polyhaven: providers.resolve); t
 Paid steps spend credits only with yes=True (the owner's yes). A model that is not CC0 is never downloaded: the owner
 gets a link.
 """
+import fnmatch
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the folder that holds common/
 from common import economics, usage  # noqa: E402
 try:
+    from . import legacy as legacy_module
     from . import provenance as prov
     from . import reference as ref_module
     from . import providers
     from .providers import base, meshy, tripo
 except ImportError:  # cli.py imports this file as a top-level module, outside the asset package
+    import legacy as legacy_module
     import provenance as prov
     import reference as ref_module
     import providers
@@ -25,6 +29,7 @@ ELEVENLABS = "https://api.elevenlabs.io/v1"  # read-only: the subscription figur
 SIDECARS = (".meta", ".import", ".uid")  # engine files that follow their asset
 BLANK = {"", "-", "?", "unknown", "tbd"}
 PAID_SOURCES = ("meshy", "tripo")  # a row whose Source starts with these needs provenance.json
+GLOB = re.compile(r"`glob:([^`]+)`")  # a Name cell that says it covers files: `glob:Assets/Audio/sfx/*`
 
 
 def elevenlabs_balance(key):
@@ -153,13 +158,24 @@ def record_provenance(out, name, provider, task_id=None, prompt=None, model=None
                       usage.price(provider)["unit"], reference)
 
 
-def provenance_issues(registry, folders):
-    """Every file under folders needs a row (its name before the first dot, or a parent folder's) with a source and
-    a licence. Engine sidecars (.meta, .import, .uid) and hidden files are skipped."""
+def covers(row, where):
+    """True when the row's Name holds a `glob:<pattern>` matching where (a path relative to the registry's folder,
+    lower case; `*` crosses folders, a pattern ending in / covers everything under that folder)."""
+    return any(fnmatch.fnmatchcase(where, p.strip().lower() + ("*" if p.strip().endswith("/") else ""))
+               for p in GLOB.findall(row["Name"]))
+
+
+def provenance_issues(registry, folders, legacy=None, notes=None):
+    """Every file under folders needs a row (its name before the first dot, or a parent folder's, else a glob row
+    covering it) with a source and a licence. Engine sidecars (.meta, .import, .uid) and hidden files are skipped.
+    legacy: legacy.load() of the game's list; a listed paid row without provenance.json adds a LEGACY line to notes
+    instead of an issue."""
     if not Path(registry).exists():
         return [f"no registry: {registry}"]
     table = {r["Name"].lower(): r for r in rows(registry)}
-    issues, unproven = [], set()
+    globs, home = [r for r in table.values() if GLOB.search(r["Name"])], Path(registry).resolve().parent
+    notes = [] if notes is None else notes
+    issues, unproven, excused = [], set(), set()
     for folder in map(Path, folders):
         if not folder.is_dir():
             issues.append(f"no such folder: {folder}")
@@ -170,12 +186,21 @@ def provenance_issues(registry, folders):
                 continue
             keys = [path.name.split(".")[0], *reversed(relative.parent.parts)]
             row = next((table[k.lower()] for k in keys if k.lower() in table), None)
+            if row is None and globs:
+                where = path.resolve()
+                where = (where.relative_to(home) if where.is_relative_to(home) else where).as_posix().lower()
+                row = next((r for r in globs if covers(r, where)), None)
             if row is None:
                 issues.append(f"no assets.md row: {path.as_posix()}")
             elif row["Source"].lower() in BLANK or row["Licence"].lower() in BLANK:
                 issues.append(f"row {row['Name']} lacks a source or licence: {path.as_posix()}")
-            elif row["Source"].lower().startswith(PAID_SOURCES) and row["Name"] not in unproven and not any(
+            elif row["Source"].lower().startswith(PAID_SOURCES) and not any(
                     (d / prov.NAME).exists() for d in (path.parent, folder / row["Name"])):
-                unproven.add(row["Name"])  # one line per row, not per file
-                issues.append(f"{row['Source']} row {row['Name']} has no {prov.NAME}: {path.as_posix()}")
+                entry = legacy_module.find(legacy, [row["Name"], *keys], path) if legacy else None  # per file
+                if entry and entry["name"] not in excused:
+                    excused.add(entry["name"])  # one line per listed asset
+                    notes.append(legacy_module.note(entry, [prov.NAME]) + f": {path.as_posix()}")
+                elif not entry and row["Name"] not in unproven:
+                    unproven.add(row["Name"])  # one line per row, not per file
+                    issues.append(f"{row['Source']} row {row['Name']} has no {prov.NAME}: {path.as_posix()}")
     return issues

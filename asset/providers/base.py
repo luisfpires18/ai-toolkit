@@ -67,6 +67,7 @@ class Provider:
     price_models = {}  # operation -> the prices.json model key (default: "default")
     price_steps = {}  # operation -> the prices.json operations it is made of (default: the operation itself)
     native_pose = False  # True: the provider poses a character itself (a T-pose mode), so a stance reference passes
+    profiles = True  # False: a library, not a generator; produce plans a fetch without a generation profile
 
     def __init__(self, env=None):
         self.env = env or {}

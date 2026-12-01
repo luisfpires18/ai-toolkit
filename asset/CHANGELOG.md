@@ -2,6 +2,15 @@
 
 One entry per tag `asset-vX.Y.Z`, newest first. `asset.__version__` equals the newest entry; `asset/tests/test_version.py` checks it. Tags are never moved, so a fix to an earlier tag ships in the next one.
 
+## 0.11.0 - 2026-12-01
+
+Legacy asset compatibility for games adopting the toolkit (AIT-042).
+
+- `produce` with `polyhaven` plans a CC0 library fetch (search words, optional job `asset_id`, licence CC0, cost 0) and stops with `WAIT:` and exit 0; no generation profile, no fallback.
+- `validate --legacy FILE` and `provenance --legacy FILE`: the game's `legacy.json` lists assets made before 0.9.0 with source and reason; listed ones print `LEGACY: ...` instead of failing, every other asset keeps every check (`legacy.py`).
+- A listed manifest without the toolkit schema has its triangle counts checked against the class budget and the rest reported as not checked; a listed schema 1 manifest without `engines` skips only the engines entry (`contract_issues(..., engine=False)`). Manifests are never rewritten.
+- `provenance`: an assets.md row whose Name holds `` `glob:<pattern>` `` covers every file the pattern matches (relative to the registry's folder); plain rows keep the exact-name match.
+
 ## 0.10.0 - 2026-12-01
 
 Milestone M2, provider-independent 3D asset production (AIT-016 to AIT-030).

@@ -25,8 +25,9 @@ def load_contract(name, override=None):
     return contract
 
 
-def contract_issues(path, name, override=None):
-    """manifest_issues plus one issue per way the manifest breaks the class contract (or the override of it)."""
+def contract_issues(path, name, override=None, engine=True):
+    """manifest_issues plus one issue per way the manifest breaks the class contract (or the override of it).
+    engine=False skips the engines entry check (a legacy manifest from before the engines block)."""
     from .manifests import manifest_issues
     from .. import manifest
 
@@ -56,6 +57,6 @@ def contract_issues(path, name, override=None):
         issues.append(f"{lods} LOD(s), the {label} contract requires {contract['min_lods']}")
     if contract["rig_required"] and "rig" not in data:
         issues.append(f"no rig, the {label} contract requires one")
-    if contract["engine"] and contract["engine"] not in data.get("engines", {}):
+    if engine and contract["engine"] and contract["engine"] not in data.get("engines", {}):
         issues.append(f"no {contract['engine']} entry in engines, the {label} contract names that engine preset")
     return issues
