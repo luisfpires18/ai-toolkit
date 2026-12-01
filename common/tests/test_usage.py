@@ -32,7 +32,7 @@ class UsageTest(unittest.TestCase):
         got = usage.entries(self.env)[0]
         self.assertEqual((got["actual"], got["estimated"], got["task_id"]), (28, 30, "t1"))
         self.assertEqual(set(got), {"id", "time", "provider", "task_id", "units", "unit", "estimated", "actual",
-                                    "repo", "issue"})
+                                    "repo", "issue", "operation", "balance_before", "balance_after"})
 
     def test_missing_allowances_show_no_allowance_and_pass(self):
         usage.log_call("meshy", 30, 30, env=self.env)

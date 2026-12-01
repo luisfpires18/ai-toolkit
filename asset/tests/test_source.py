@@ -187,6 +187,32 @@ class SourceTest(unittest.TestCase):
         self.assertEqual(self.cli("Orc", "--record", "Tripo AI", "--licence", "x", "--task-id", "Y"), 1)
         self.assertFalse((self.dir / "assets/Orc").exists())
 
+    def test_record_accepted_marks_the_ledger_line_and_unknown_task_fails(self):
+        usage.settle(usage.log_call("tripo", 25, 25), 25, "X")
+        args = ("Orc", "--record", "Tripo AI", "--licence", "t", "--provider", "tripo", "--accepted")
+        self.assertEqual(self.cli(*args, "--task-id", "nope"), 1)
+        self.assertEqual(self.cli(*args, "--task-id", "X"), 0)
+        self.assertTrue(usage.entries()[0]["accepted"])
+        self.assertEqual(self.cli("Orc", "--record", "x", "--licence", "t", "--accepted"), 1)
+
+    def test_paid_run_records_operation_and_balances_and_usage_prints_euros(self):
+        self.run_source(Net(), env={"MESHY_API_KEY": "k"}, yes=True, provider="meshy")
+        line = usage.entries()[0]
+        self.assertEqual((line["operation"], line["estimated"]), ("text_to_3d", 30))
+        self.assertIsNotNone(line["balance_before"])
+        self.assertTrue((self.dir / "state" / "balances.jsonl").exists())
+        (self.dir / "state" / "plans.json").write_text(json.dumps(
+            {"meshy": {"plan": "Pro", "eur_per_month": 20, "credits_per_period": 1000, "expires": "2999-01-01"}}))
+        spec = importlib.util.spec_from_file_location("asset_cli", Path(src.__file__).parent / "cli.py")
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        out = io.StringIO()
+        with mock.patch.object(base, "http", Net().http), redirect_stdout(out):
+            cli.main(["usage"])
+            cli.main(["usage", "reconcile"])
+        self.assertIn("0.0200 EUR per credit", out.getvalue())
+        self.assertIn("text_to_3d", out.getvalue())
+
     def test_source_meshy_out_of_credits_fails_without_fallback(self):
         net = Net(meshy=0)
         issues, report = self.run_source(net, env={"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}, yes=True,

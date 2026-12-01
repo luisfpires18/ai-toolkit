@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the folder that holds common/
-from common import usage  # noqa: E402
+from common import economics, usage  # noqa: E402
 try:
     from . import provenance as prov
     from . import providers
@@ -77,14 +77,18 @@ def source(name, out, registry, prompt=None, env=None, yes=False, free=False, pr
             if not yes:
                 return [f"needs the owner's yes to spend about {cost} {adapter.label} credits "
                         f"(balance {plan['balance']}); rerun with --yes"], report
-            entry = usage.log_call(provider, cost, cost)  # before the call: a crash still leaves the estimate
+            economics.snapshot(provider, plan["balance"])
+            entry = usage.log_call(provider, cost, cost, operation=job["operation"].replace("-", "_"),
+                                   balance_before=plan["balance"])  # before the call: a crash still leaves the estimate
         result = adapter.submit(job)
         if cost:
             try:
-                actual = plan["balance"] - adapter.balance()
+                after = adapter.balance()
+                actual = plan["balance"] - after
+                economics.snapshot(provider, after)
             except (OSError, ValueError, KeyError):
-                actual = None
-            usage.settle(entry, actual, result["task_id"])
+                actual, after = None, None
+            usage.settle(entry, actual, result["task_id"], balance_after=after)
     except base.ProviderError as error:
         return [str(error)], report
     except (OSError, ValueError, KeyError, RuntimeError) as error:

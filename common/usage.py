@@ -2,6 +2,7 @@
 
 The ledger is ${AI_TOOLKITS_STATE:-~/.ai-toolkits}/usage.jsonl, one JSON line per paid call:
   id, time (UTC ISO), provider, task_id, units, unit, estimated, actual (null until known), repo, issue
+Optional, absent on older lines: operation, balance_before, balance_after, accepted (true once the owner took the asset).
 Local figures know only this machine ("this machine"); a provider's own balance is "account". Allowances come from
 ${AI_TOOLKITS_ALLOWANCES:-<state>/allowances.json}, {"meshy": 500, ...}; only the owner edits that file, code never does.
 """
@@ -13,7 +14,7 @@ from pathlib import Path
 
 PROVIDERS = ("meshy", "tripo", "google", "elevenlabs")
 NO_API = "no API: check the provider's page"
-# The one price table: cost of one paid call in `unit`, where it was read and when. checked None = never verified.
+# Unit and note per provider; per-operation credits live in prices.json (prices.py). Old flat cost of one call in `unit`, where it was read and when. checked None = never verified.
 PRICES = {
     "meshy": {"cost": 30, "unit": "credits", "note": "text to 3D: preview 20 + refine 10",
               "source": "https://docs.meshy.ai/en/api/pricing", "checked": "2026-10-12"},
@@ -67,13 +68,15 @@ def entries(env=None):
     return [json.loads(line) for line in lines if line.strip()]
 
 
-def log_call(provider, units, estimated, task_id=None, repo=None, issue=None, env=None):
+def log_call(provider, units, estimated, task_id=None, repo=None, issue=None, env=None, operation=None,
+             balance_before=None):
     """Append one line before a paid call is made; returns its id for settle()."""
     env = os.environ if env is None else env
     entry = {"id": uuid.uuid4().hex, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
              "provider": provider, "task_id": task_id, "units": units, "unit": PRICES[provider]["unit"],
              "estimated": estimated, "actual": None, "repo": repo or Path.cwd().name,
-             "issue": issue or env.get("AI_TOOLKITS_ISSUE")}
+             "issue": issue or env.get("AI_TOOLKITS_ISSUE"), "operation": operation,
+             "balance_before": balance_before}
     path = ledger_path(env)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as ledger:
@@ -81,8 +84,8 @@ def log_call(provider, units, estimated, task_id=None, repo=None, issue=None, en
     return entry["id"]
 
 
-def settle(entry_id, actual=None, task_id=None, env=None):
-    """Fill actual and task_id of one line once known; estimated is never touched.
+def settle(entry_id, actual=None, task_id=None, env=None, balance_after=None):
+    """Fill actual, task_id and balance_after of one line once known; estimated is never touched.
     shortcut: rewrites the whole file, so two writers racing on one settle can lose a line; use a lock if that happens."""
     path = ledger_path(env)
     found = entries(env)
@@ -90,7 +93,18 @@ def settle(entry_id, actual=None, task_id=None, env=None):
         if entry["id"] == entry_id:
             entry["actual"] = actual if actual is not None else entry["actual"]
             entry["task_id"] = task_id or entry["task_id"]
+            entry["balance_after"] = balance_after if balance_after is not None else entry.get("balance_after")
     path.write_text("".join(json.dumps(e) + "\n" for e in found), encoding="utf-8")
+
+
+def accept(provider, task_id, env=None):
+    """Mark the ledger line of this provider and task id accepted; False when there is none."""
+    found = entries(env)
+    hit = [e for e in found if e["provider"] == provider and e["task_id"] == task_id and task_id]
+    for entry in hit:
+        entry["accepted"] = True
+    ledger_path(env).write_text("".join(json.dumps(e) + "\n" for e in found), encoding="utf-8")
+    return bool(hit)
 
 
 def totals(env=None):
