@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder that holds common/
-from common import usage  # noqa: E402
+from common import prices  # noqa: E402
 
 POLL = 10  # seconds between task polls; tests set 0
 TIMEOUT = 1800
@@ -61,6 +61,8 @@ class Provider:
     licence = ""
     key_variable = None  # the environment variable with the API key; None: no key needed
     capabilities = {}  # operation -> the default model, as written to provenance.json
+    price_models = {}  # operation -> the prices.json model key (default: "default")
+    price_steps = {}  # operation -> the prices.json operations it is made of (default: the operation itself)
 
     def __init__(self, env=None):
         self.env = env or {}
@@ -70,9 +72,15 @@ class Provider:
         return ProviderError(f"{self.label}: {reason}")
 
     def price(self, op, model=None):
-        """{"cost", "unit"} of one operation. shortcut: one price per provider from usage.PRICES, per-operation and
-        per-model prices come with AIT-017."""
-        return usage.price(self.name)
+        """{"cost", "unit", "source", "checked", "verified"} of one operation from common/prices.json, summed over
+        price_steps. ProviderError when prices.json has no such price."""
+        try:
+            steps = [prices.price(self.name, step, model or self.price_models.get(op))
+                     for step in self.price_steps.get(op, [op])]
+        except ValueError as error:
+            raise self.fail(str(error)) from None
+        return {**steps[0], "cost": sum(s["cost"] for s in steps), "checked": min(s["checked"] for s in steps),
+                "verified": all(s["verified"] for s in steps)}
 
     def balance(self):
         """The account's credits now, or None when the provider has no balance."""

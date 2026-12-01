@@ -1,0 +1,107 @@
+{
+ "meshy": {
+  "image_to_3d": {
+   "meshy-t2": {
+    "credits": 15,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   },
+   "meshy-t2.5": {
+    "credits": 15,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   },
+   "meshy-7.1": {
+    "credits": 20,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   },
+   "meshy-7.1-textured": {
+    "credits": 30,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   },
+   "latest": {
+    "credits": 20,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   },
+   "latest-textured": {
+    "credits": 30,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   }
+  },
+  "text_to_3d_preview": {
+   "latest": {
+    "credits": 20,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   }
+  },
+  "text_to_3d_refine": {
+   "latest": {
+    "credits": 10,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   }
+  },
+  "rig": {
+   "default": {
+    "credits": 5,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   }
+  },
+  "animate": {
+   "default": {
+    "credits": 3,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true,
+    "note": "per action"
+   }
+  }
+ },
+ "tripo": {
+  "text_to_model": {
+   "v3.1-hd": {
+    "credits": 25,
+    "source": "https://github.com/luisfpires18/woo-rts/issues/487",
+    "checked": "2026-12-01",
+    "verified": false,
+    "note": "benchmark credits, not read from Tripo's own price page"
+   },
+   "smart-mesh-p1": {
+    "credits": 45,
+    "source": "https://github.com/luisfpires18/woo-rts/issues/487",
+    "checked": "2026-12-01",
+    "verified": false,
+    "note": "benchmark credits, not read from Tripo's own price page"
+   },
+   "smart-mesh-p2.0": {
+    "credits": 110,
+    "source": "https://github.com/luisfpires18/woo-rts/issues/487",
+    "checked": "2026-12-01",
+    "verified": false,
+    "note": "benchmark credits, not read from Tripo's own price page"
+   },
+   "default": {
+    "credits": 25,
+    "source": "https://github.com/luisfpires18/woo-rts/issues/487",
+    "checked": "2026-12-01",
+    "verified": false,
+    "note": "benchmark credits, not read from Tripo's own price page"
+   }
+  }
+ }
+}

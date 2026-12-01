@@ -27,6 +27,8 @@ def meshy_make(prompt, out, key):
 class Meshy(base.Provider):
     name, label, licence, key_variable = "meshy", "MeshyAI", "Meshy terms", "MESHY_API_KEY"
     capabilities = {"text-to-3d": "latest (text-to-3d preview, then refine)"}
+    price_models = {"text-to-3d": "latest"}
+    price_steps = {"text-to-3d": ["text_to_3d_preview", "text_to_3d_refine"]}
 
     def balance(self):
         return meshy_balance(self.key)

@@ -25,6 +25,7 @@ def tripo_make(prompt, out, key):
 class Tripo(base.Provider):
     name, label, licence, key_variable = "tripo", "Tripo AI", "Tripo terms", "TRIPO_API_KEY"
     capabilities = {"text-to-3d": "default (text_to_model)"}
+    price_steps = {"text-to-3d": ["text_to_model"]}
 
     def balance(self):
         return tripo_balance(self.key)

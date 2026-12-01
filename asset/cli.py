@@ -66,8 +66,15 @@ def source(args):
             return finish("source", ["--record needs --licence"], {}, args.report)
         if not args.provider and (args.task_id or args.model):
             return finish("source", ["--task-id and --model need --provider"], {}, args.report)
+        if args.accepted and not (args.provider and args.task_id):
+            return finish("source", ["--accepted needs --provider and --task-id"], {}, args.report)
         src.record(args.registry, args.name, args.record, args.licence, processing)
         report = {"source": args.record}
+        if args.accepted:
+            if not src.usage.accept(args.provider, args.task_id):
+                return finish("source", [f"no usage ledger line for {args.provider} task {args.task_id}"], report,
+                              args.report)
+            report["accepted"] = args.task_id
         if args.provider in src.PAID_SOURCES:  # a model made through the Meshy or Tripo MCP
             report["provenance"] = str(src.record_provenance(args.out, args.name, args.provider, args.task_id,
                                                              args.prompt, args.model, args.licence))
@@ -87,14 +94,26 @@ def provenance(args):
 
 
 def usage_report(args):
-    """Per provider: allowance, this machine's estimated and actual spend, the provider's account balance."""
+    """Per provider: allowance, this machine's estimated and actual spend, the provider's account balance, then the
+    euro economics; `usage reconcile` takes a balance snapshot and flags windows with credits no ledger line explains."""
     src = _source_module()
+    if args.action == "reconcile":
+        for name, balance in src.balances(os.environ).items():
+            src.economics.snapshot(name, balance)
+        issues, windows = src.economics.reconcile_report()
+        print("\n".join(f"{w['provider']}: {w['start']} to {w['end']}: dropped {w['drop']}, explained {w['explained']}, "
+                        f"unexplained {w['unexplained']}" for w in windows) or "no balance drops recorded")
+        return finish("usage reconcile", issues, {"windows": windows}, args.report)
     try:
         issues, rows = src.usage.report(src.balances(os.environ))
     except ValueError as error:  # an allowances file that is not {"provider": number}
         return finish("usage", [str(error)], {}, args.report)
-    print("\n".join(src.usage.lines(rows)))
-    return finish("usage", issues, {"rows": rows}, args.report)
+    try:
+        extra = src.economics.economics()
+    except ValueError as error:  # a plans.json that is not the documented shape
+        return finish("usage", [str(error)], {}, args.report)
+    print("\n".join(src.usage.lines(rows) + extra))
+    return finish("usage", issues, {"rows": rows, "economics": extra}, args.report)
 
 
 def _size(text):
@@ -210,6 +229,8 @@ def parser():
     get.add_argument("--blender", action="store_true", help="the asset was adjusted in Blender")
     get.add_argument("--record", metavar="SOURCE", help="only write the row, for a model fetched by hand")
     get.add_argument("--licence", help="licence for --record")
+    get.add_argument("--accepted", action="store_true", help="with --record --provider --task-id: the owner accepted "
+                     "the asset; marks its usage ledger line (for EUR per accepted asset)")
     get.add_argument("--provider", choices=["meshy", "tripo", "polyhaven"], help="the owner's provider (wins over "
                      "ASSET_PROVIDER and .ai/PROJECT.md asset_provider:); with --record, the one that made the model "
                      "(meshy or tripo write provenance.json)")
@@ -225,6 +246,7 @@ def parser():
     prov.add_argument("--report", help="where to write the full report")
     prov.set_defaults(run=provenance)
     spent = sub.add_parser("usage", help="allowance, local estimated and actual spend, account balance per provider")
+    spent.add_argument("action", nargs="?", choices=["reconcile"], help="reconcile: match balance drops to ledger lines")
     spent.add_argument("--report", help="where to write the full report")
     spent.set_defaults(run=usage_report)
     draw = sub.add_parser("sprite", help="render 2D sprite sheets from a 3D model")
