@@ -1,0 +1,10 @@
+{
+  "_note": "synthetic, from the Tripo OpenAPI docs (GET /task/{task_id}: data.status, data.output.pbr_model/model); not a recorded paid call",
+  "code": 0,
+  "data": {
+    "task_id": "synthetic-rest-0021",
+    "type": "image_to_model",
+    "status": "success",
+    "output": {"model": "https://tripo-data.example.invalid/synthetic/rest.glb"}
+  }
+}

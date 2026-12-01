@@ -118,6 +118,36 @@
     "verified": false,
     "note": "benchmark credits, not read from Tripo's own price page"
    }
+  },
+  "image_to_3d": {
+   "v3.1-hd": {
+    "credits": 25,
+    "source": "https://github.com/luisfpires18/woo-rts/issues/487",
+    "checked": "2026-12-01",
+    "verified": false,
+    "note": "benchmark credits for image_to_model (HD v3.1, Smart Mesh P1, P2.0), not read from Tripo's own price page"
+   },
+   "smart-mesh-p1": {
+    "credits": 45,
+    "source": "https://github.com/luisfpires18/woo-rts/issues/487",
+    "checked": "2026-12-01",
+    "verified": false,
+    "note": "benchmark credits for image_to_model (HD v3.1, Smart Mesh P1, P2.0), not read from Tripo's own price page"
+   },
+   "smart-mesh-p2.0": {
+    "credits": 110,
+    "source": "https://github.com/luisfpires18/woo-rts/issues/487",
+    "checked": "2026-12-01",
+    "verified": false,
+    "note": "benchmark credits for image_to_model (HD v3.1, Smart Mesh P1, P2.0), not read from Tripo's own price page"
+   },
+   "default": {
+    "credits": 25,
+    "source": "https://github.com/luisfpires18/woo-rts/issues/487",
+    "checked": "2026-12-01",
+    "verified": false,
+    "note": "benchmark credits for image_to_model (HD v3.1, Smart Mesh P1, P2.0), not read from Tripo's own price page"
+   }
   }
  }
 }

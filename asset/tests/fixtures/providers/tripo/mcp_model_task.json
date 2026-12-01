@@ -1,0 +1,8 @@
+{
+  "_note": "synthetic, from the Tripo Studio MCP tool schemas (tripo_get_model_task: on success read task.model_ids); not a recorded paid call",
+  "task": {
+    "task_id": "00000000-0000-4000-8000-000000000021",
+    "status": "success",
+    "model_ids": ["00000000-0000-4000-8000-0000000000a1"]
+  }
+}

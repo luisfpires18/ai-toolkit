@@ -1,7 +1,7 @@
 {
   "provider": "tripo",
   "class": "building",
-  "operation": "text-to-3d",
+  "operation": "image-to-3d",
   "model": "v3.1-hd",
   "face_limit": 2000,
   "topology": "triangle",
@@ -20,7 +20,7 @@
     }
   ],
   "why": {
-    "operation": "the Tripo adapter's operation; its prices sit under text_to_model in common/prices.json until AIT-021 (the benchmarks ran image_to_model): https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
+    "operation": "image-to-3d (tripo_image_to_model), as the benchmarks ran it; prices under image_to_3d in common/prices.json: https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
     "model": "HD v3.1 for a rigid single-shell building, 25 credits: https://github.com/luisfpires18/woo-rts/issues/487",
     "face_limit": "2000, the building budget (the hall ran 12000 against a game budget): https://github.com/luisfpires18/woo-rts/issues/487",
     "topology": "triangles: Tripo recommends triangles for static engine assets; every benchmark run used them: https://github.com/luisfpires18/woo-rts/issues/487",

@@ -90,13 +90,13 @@ class ProfileTest(unittest.TestCase):
 
     def test_profile_plan_accepts_profile_models_only(self):
         adapter = tripo.Tripo({"TRIPO_API_KEY": "test"})
-        job = {"operation": "text-to-3d", "model": "smart-mesh-p2.0", "class": "building"}
+        job = {"operation": "image-to-3d", "model": "smart-mesh-p2.0", "class": "building"}
+        plan = base.Provider.plan  # the model gate only; test_tripo covers the MCP arguments
         with mock.patch.object(tripo.Tripo, "balance", return_value=1000):
-            plan = adapter.plan(job)
-            self.assertEqual((plan["model"], plan["cost"]), ("smart-mesh-p2.0", 110))
-            self.assertEqual(adapter.plan({**job, "model": None})["model"], tripo.Tripo.capabilities["text-to-3d"])
-            with self.assertRaisesRegex(base.ProviderError, "in no tripo text-to-3d profile"):
-                adapter.plan({**job, "model": "smart-mesh-p1"})  # priced, but no profile names it
+            self.assertEqual((plan(adapter, job)["model"], plan(adapter, job)["cost"]), ("smart-mesh-p2.0", 110))
+            self.assertEqual(plan(adapter, {**job, "model": None})["model"], tripo.Tripo.capabilities["image-to-3d"])
+            with self.assertRaisesRegex(base.ProviderError, "in no tripo image-to-3d profile"):
+                plan(adapter, {**job, "model": "smart-mesh-p1"})  # priced, but no profile names it
 
 
 if __name__ == "__main__":
