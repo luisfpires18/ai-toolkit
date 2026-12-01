@@ -1,0 +1,12 @@
+{
+  "provider": "meshy",
+  "why": "Meshy outputs open shells, flipped winding and 3+ face edges (Waystone 174 open edges, Bastion): https://github.com/luisfpires18/woo-rts/issues/487 https://github.com/luisfpires18/woo-rts/issues/490",
+  "steps": [
+    {"run": "split_overshared_edges"},
+    {"run": "fill_open_edges"},
+    {"run": "fix_shell_winding"}
+  ],
+  "reject": [
+    {"rule": "open-or-bad-topology", "check": "mesh_issues", "max": 0}
+  ]
+}
