@@ -27,6 +27,15 @@
     "trim_silence": false, "silence_threshold_db": -60, "max_leading_silence": 0.5, "max_trailing_silence": 1.0,
     "fade_in": 0, "fade_out": 0, "min_duration": 10, "max_duration": 900
   },
+  "music_loop": {
+    "why": "music that repeats: like music, but cut to a loop length with a crossfaded seam and checked at the seam",
+    "loudness": -18, "true_peak": -1, "tolerance": 1,
+    "sample_rate": 48000, "channels": 2, "format": "ogg", "codec": "vorbis", "encode": ["-c:a", "libvorbis", "-q:a", "6"],
+    "trim_silence": false, "silence_threshold_db": -60, "max_leading_silence": 0.5, "max_trailing_silence": 1.0,
+    "fade_in": 0, "fade_out": 0, "min_duration": 1, "max_duration": 900,
+    "loop": {"seam": "crossfade", "crossfade": 0.05, "metadata": true, "length_tolerance": 0.005,
+             "max_seam_step_ratio": 2.0, "max_seam_rms_db": 3, "max_seam_spectral": 0.25}
+  },
   "ambience": {
     "why": "looping stereo beds: Ogg Vorbis, quietest category so it sits under everything; no trim or fades so loops stay seamless",
     "loudness": -23, "true_peak": -1, "tolerance": 1,

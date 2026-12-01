@@ -2,8 +2,9 @@
 the full report to disk (default audio/out/<command>/report.json, or --report FILE). Exit codes: 0 PASS, 1 FAIL,
 2 usage error. Needs ffmpeg and ffprobe on PATH; never opens an audio device.
 
-  python audio/cli.py process <file> --profile sfx|ui|voice|music|ambience --out D [--report FILE]
-  python audio/cli.py validate <file|folder> --profile sfx|ui|voice|music|ambience [--report FILE]
+  python audio/cli.py process <file> --profile sfx|ui|voice|music|music_loop|ambience --out D [LOOP] [--report FILE]
+  python audio/cli.py validate <file|folder> --profile sfx|ui|voice|music|music_loop|ambience [LOOP] [--report FILE]
+  LOOP (music_loop only): --length S | --bpm B --bars N [--beats-per-bar 4]
   python audio/cli.py import <file> --source S --licence L [--dest D] [--registry assets.md] [--tool|--model T]
                       [--prompt P|--voice-id V] [--characters N|--credits N] [--issue N] [--route R] [--report FILE]
   python audio/cli.py provenance [folder] [--report FILE]
@@ -21,7 +22,7 @@ ROOT = HERE.parent
 OUT = HERE / "out"
 
 sys.path.insert(0, str(ROOT))  # the folder that holds audio/ and common/
-from audio import measure, process, provenance  # noqa: E402
+from audio import loop, measure, process, provenance  # noqa: E402
 from common import licences, report  # noqa: E402
 
 finish = functools.partial(report.finish, out=OUT)  # default report: audio/out/<command>/report.json
@@ -33,13 +34,30 @@ def _tools(name, args):
     return finish(name, [f"{' and '.join(missing)} not on PATH: install FFmpeg"], {}, args.report) if missing else None
 
 
+def _length(args, profile):
+    """(loop length in seconds or None, usage issue or None) from --length or --bpm/--bars."""
+    given = [args.length is not None, args.bpm is not None, args.bars is not None]
+    if any(given) and "loop" not in profile:
+        return None, f"--length, --bpm and --bars need a loop profile, not {args.profile}"
+    if given[0] and any(given[1:]) or given[1] != given[2]:
+        return None, "give --length, or --bpm with --bars"
+    seconds = loop.length(args.length, args.bpm, args.bars, args.beats_per_bar)
+    if any(given) and (seconds is None or seconds <= 0):
+        return None, "the loop length must be above 0"
+    return seconds, None
+
+
 def process_command(args):
     """Process one file with a profile into --out, record it in the folder's manifest.json, check the result."""
     failed = _tools("process", args)
     if failed is not None:
         return failed
+    profile = measure.profiles()[args.profile]
+    seconds, wrong = _length(args, profile)
+    if wrong:
+        return finish("process", [wrong], {"input": args.file}, args.report)
     try:
-        issues, result = process.process(args.file, args.profile, measure.profiles()[args.profile], args.out)
+        issues, result = process.process(args.file, args.profile, profile, args.out, seconds)
     except RuntimeError as error:
         issues, result = [str(error)], {"input": args.file}
     return finish("process", issues, result, args.report)
@@ -51,12 +69,15 @@ def validate_command(args):
     if failed is not None:
         return failed
     profile = measure.profiles()[args.profile]
+    seconds, wrong = _length(args, profile)
+    if wrong:
+        return finish("validate", [wrong], {"target": args.target}, args.report)
     files = measure.audio_files(args.target)
     if not files or not files[0].exists():
         return finish("validate", [f"no audio files: {args.target}"], {"target": args.target}, args.report)
     issues, facts = [], {}
     for path in files:
-        found, facts[str(path)] = measure.check(path, profile)
+        found, facts[str(path)] = measure.check(path, profile, seconds)
         issues += found
     return finish("validate", issues, {"target": args.target, "profile": args.profile, "files": facts}, args.report)
 
@@ -107,6 +128,11 @@ def main(argv=None):
     pro = sub.add_parser("provenance", help="every audio file has a <name>.provenance.json record")
     pro.add_argument("folder", nargs="?", default="audio")
     pro.set_defaults(run=provenance_command)
+    for command in (make, check):
+        command.add_argument("--length", type=float, help="loop length in seconds (music_loop)")
+        command.add_argument("--bpm", type=float, help="tempo; with --bars sets the loop length (music_loop)")
+        command.add_argument("--bars", type=int, help="loop length in bars at --bpm (music_loop)")
+        command.add_argument("--beats-per-bar", type=int, default=4, help="beats per bar for --bars (default 4)")
     for command in (make, check, imp, pro):
         command.add_argument("--report", help="where to write the full report")
     licences.add_parser(sub, finish)

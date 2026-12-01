@@ -11,6 +11,8 @@ Turns source audio into game-ready files per category with FFmpeg, checks them, 
 ```bash
 python audio/cli.py process raw/hit.wav --profile sfx --out game/Assets/Audio/sfx
 python audio/cli.py validate game/Assets/Audio/sfx --profile sfx
+python audio/cli.py process raw/theme.wav --profile music_loop --bpm 120 --bars 8 --out game/Assets/Audio/music
+python audio/cli.py validate game/Assets/Audio/music/theme.ogg --profile music_loop --bpm 120 --bars 8
 python audio/cli.py import raw/line.wav --source elevenlabs --licence "ElevenLabs Starter, commercial" --voice-id V --characters 120 --dest game/Assets/Audio/voice --registry game/assets.md
 python audio/cli.py provenance game/Assets/Audio   # FAIL on any audio file with no record
 python audio/examples/tones.py   # one generated test source per category, processed into audio/examples/out/<profile>/
@@ -47,6 +49,7 @@ Upgrading means changing the pin in a reviewed PR.
 | ui | -18 LUFS | -1 dBTP | 48 kHz | mono | WAV 16-bit | yes | 2 / 10 ms | 0.02 to 3 s |
 | voice | -16 LUFS | -1 dBTP | 48 kHz | mono | WAV 16-bit | yes | 10 / 50 ms | 0.3 to 60 s |
 | music | -18 LUFS | -1 dBTP | 48 kHz | stereo | Ogg Vorbis q6 | no | none | 10 to 900 s |
+| music_loop | -18 LUFS | -1 dBTP | 48 kHz | stereo | Ogg Vorbis q6 | no | none | 1 to 900 s |
 | ambience | -23 LUFS | -1 dBTP | 48 kHz | stereo | Ogg Vorbis q6 | no | none | 5 to 900 s |
 
 Why: 48 kHz is the native mix rate of Unity, Unreal and most output devices. Effects, UI and voice are mono so engines can place them in 3D, and WAV so short sounds start with no decoder delay. Music and ambience are long and streamed, so stereo Ogg Vorbis keeps them small; they are not trimmed or faded so loop points stay intact. Loudness targets are the recommended ones (sfx -16, ui -18, ambience -23, music -18, voice -16 LUFS, -1 dBTP); the owner confirms them at the end of M1. Tolerance is 1 LU.
@@ -59,6 +62,25 @@ Why: 48 kHz is the native mix rate of Unity, Unreal and most output devices. Eff
 4. The written file is measured again and checked like `validate`; the manifest records source hash, profile, FFmpeg version, filter and measured loudness.
 
 Limits: clips shorter than 3 s are measured looped to 3 s, because integrated loudness needs 400 ms blocks. loudnorm falls back to dynamic mode when one gain would push the true peak over the limit; the manifest's `normalization` field says which mode ran.
+
+## Music loops
+
+`music_loop` is `music` plus a loop cut and seam checks, for music an engine repeats. Give the loop length with `--length S` or `--bpm B --bars N [--beats-per-bar 4]`; with neither, the whole source loops. The source needs the loop length plus the crossfade (50 ms): record or generate a little past the last bar.
+
+- Crossfade seam (default): the loop is the first `length` seconds, and its first 50 ms are mixed, equal power, with the 50 ms of source just past the loop end. The last sample of the loop then runs into the first one as the source ran on. The cut happens before loudness normalization, whose single linear gain keeps the seam.
+- Zero-crossing seam (`"seam": "zero_crossing"` in the profile's `loop` block): start and end move to rising zero crossings within the length tolerance, with no mixing. It suits material that crosses zero often, not a sub-bass or silent start.
+- Loop tags: `LOOPSTART=0` and `LOOPLENGTH=<samples>` as Vorbis comments, for engines and plugins that read them (`"metadata": false` turns them off). The manifest entry gets a `loop` record: length, samples, seam and filter.
+
+`validate` with `music_loop` adds four checks, each against a limit in the profile's `loop` block:
+
+| Check | Measures | Limit | Why |
+|---|---|---|---|
+| `seam_step` | last sample to first sample, against the largest sample step in the 2048 samples (43 ms) on each side | 2.0 x | A continuous seam steps no further than the music does next to it; a click jumps many times further. The ratio lets busy, bright music move more than a pure tone. |
+| `seam_rms` | RMS change across the seam, minus the larger change between neighbouring 43 ms windows on either side | 3 dB | A sustained level jump of 3 dB is clearly heard; subtracting the neighbours lets a downbeat or swell that is part of the music pass. |
+| `seam_spectral` | octave-band spectrum change (1 - cosine similarity) across the seam, minus the same change on either side | 0.25 | Catches a change of timbre or chord at the seam that a level check misses, with headroom for noise-like material. |
+| `loop_length` | duration against `--length` or `--bpm`/`--bars` | 5 ms | Under a quarter of a 32nd note at 180 bpm, so a loop stays on the beat with other stems; only checked when a length is given. |
+
+Limits: the seam checks look at 86 ms each side and a channel mean for level and spectrum, so a click in one stereo channel is caught by `seam_step` only. The crossfade length and thresholds are first choices; the owner reviews representative loops at the end of M3.
 
 ## Test
 

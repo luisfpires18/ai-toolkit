@@ -1,7 +1,9 @@
 """Turn one source file into a game-ready file for a category profile, and record it in the folder's manifest.json.
 
 Chain: resample and set channels, trim silence (silenceremove), fade (afade), then loudnorm two-pass: pass 1 measures,
-pass 2 applies the measured values in linear mode. The source is only read; an existing output is never replaced.
+pass 2 applies the measured values in linear mode. A profile with a `loop` block cuts the loop (audio/loop.py)
+between shaping and loudnorm, so the one linear gain keeps the seam. The source is only read; an existing output is
+never replaced.
 """
 import hashlib
 import json
@@ -9,7 +11,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from audio import measure
+from audio import loop, measure
 
 MANIFEST = "manifest.json"
 
@@ -61,8 +63,9 @@ def refusal(source, output):
     return None
 
 
-def process(source, name, profile, out):
-    """Process one file. Returns (issues, report); issues come from refusals, FFmpeg errors or the output's checks."""
+def process(source, name, profile, out, length=None):
+    """Process one file. Returns (issues, report); issues come from refusals, FFmpeg errors or the output's checks.
+    `length` (s) is the loop length for a loop profile; None loops the whole source."""
     output = target(source, out, profile)
     reason = refusal(source, output)
     if reason:
@@ -73,20 +76,36 @@ def process(source, name, profile, out):
         shaped = Path(scratch) / "shaped.wav"
         measure.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", str(source), "-af", first, "-c:a", "pcm_f32le",
                      str(shaped)])
+        cut, tags = None, []
+        if "loop" in profile:
+            rate, chans = profile["sample_rate"], profile["channels"]
+            graph, count, reason = loop.cut(shaped, profile["loop"], length, rate, chans)
+            if reason:
+                return [reason], {"input": str(source), "output": str(output)}
+            looped = Path(scratch) / "loop.wav"
+            measure.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", str(shaped), "-filter_complex", graph, "-map",
+                         "[o]", "-c:a", "pcm_f32le", str(looped)])
+            cut = {"length": length, "samples": count, "seam": profile["loop"]["seam"], "filter": graph}
+            shaped = looped
+            if profile["loop"]["metadata"]:  # Vorbis comments that RPG Maker and some engine plugins read
+                tags = ["-metadata", "LOOPSTART=0", "-metadata", f"LOOPLENGTH={count}"]
         measured = measure.loudness(shaped, profile["silence_threshold_db"])
         if measured["integrated_lufs"] == float("-inf"):
             return [f"loudness: {source} is silent after trimming"], {"input": str(source), "output": str(output)}
         second = second_pass(profile, measured)
         log = measure.run(["ffmpeg", "-nostdin", "-hide_banner", "-n", "-i", str(shaped), "-af", second,
-                           *profile["encode"], "-ar", str(profile["sample_rate"]), "-ac", str(profile["channels"]),
-                           str(output)])
-    issues, facts = measure.check(output, profile)
+                           *profile["encode"], *tags, "-ar", str(profile["sample_rate"]), "-ac",
+                           str(profile["channels"]), str(output)])
+    issues, facts = measure.check(output, profile, length)
     entry = {"source": Path(source).as_posix(), "source_sha256": sha256(source), "sha256": sha256(output),
              "profile": name, "settings": profile, "ffmpeg": measure.ffmpeg_version(), "filter": f"{first},{second}",
              "normalization": (re.findall(r"Normalization Type:\s*(\w+)", log) or ["unknown"])[-1].lower(),
              "pass1": {k: measured[k] for k in ("integrated_lufs", "true_peak_dbtp", "lra")},
              "measured": {k: facts.get(k) for k in ("integrated_lufs", "true_peak_dbtp", "lra", "duration",
-                                                    "leading_silence", "trailing_silence")}}
+                                                    "leading_silence", "trailing_silence", *loop.KEYS)
+                          if k in facts}}
+    if cut:
+        entry["loop"] = cut
     manifest = record(output, entry)
     return issues, {"input": str(source), "output": str(output), "manifest": str(manifest), **entry}
 
