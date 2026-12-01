@@ -160,13 +160,19 @@ def bone_path(data_path):
     return match.group(1).replace('\\"', '"').replace("\\\\", "\\") if match else None
 
 
-def contract_bone_map(source_arm, type):
-    """{name: name} for every bone of source_arm that the rig contract of type ("humanoid", "quadruped") names:
-    the bone map for a source that already uses the contract's bone names."""
+def contract_bone_map(source_arm, type, provider=None):
+    """{source bone: contract bone} for every bone of source_arm that the rig contract of type ("humanoid",
+    "quadruped") names. provider=None: the source uses the contract's names. provider="meshy": the source uses the
+    names in each contract bone's provider key (a provider-rigged skeleton); bones marked "unmapped" are left out.
+    Raises ValueError when the contract has no names for provider."""
     from . import validate
 
-    names = {b["name"] for b in validate.rig_contract(type)["bones"]}
-    return {b.name: b.name for b in source_arm.data.bones if b.name in names}
+    bones = validate.rig_contract(type)["bones"]
+    key = provider or "name"
+    if not all(key in b for b in bones):
+        raise ValueError(f"the {type} rig contract has no {provider!r} bone names")
+    names = {b[key]: b["name"] for b in bones if b[key] != "unmapped"}
+    return {b.name: names[b.name] for b in source_arm.data.bones if b.name in names}
 
 
 def retarget(source_arm, target_arm, bone_map, suffix=None):

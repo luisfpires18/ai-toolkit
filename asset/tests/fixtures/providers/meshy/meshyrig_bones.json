@@ -1,0 +1,104 @@
+{
+  "_note": "Recorded bone list of a Meshy auto-rig (meshyrig, 24 bones) read in Blender 5.2 from luisfpires18/woo-rts Assets/Art/Meshy/ArkaziaBastionMeshy/ArkaziaBastionMeshy.fbx at commit 8634d7c843c1cefeca18f428f110c5577b6f451e (the Meshy rig task output, bone names unchanged by Art/Characters/ArkaziaBastionMeshy/build/01_meshy_import.py). Cross-checked on Assets/Art/Meshy/Marcus/Marcus.fbx (same 24 bones and parents, plus a project-added Weapon bone). The provider file is not copied (licence); only names and parents, in file order.",
+  "provider": "meshy",
+  "rig_type": "meshyrig",
+  "count": 24,
+  "bones": [
+    {
+      "name": "Hips",
+      "parent": null
+    },
+    {
+      "name": "Spine02",
+      "parent": "Hips"
+    },
+    {
+      "name": "Spine01",
+      "parent": "Spine02"
+    },
+    {
+      "name": "Spine",
+      "parent": "Spine01"
+    },
+    {
+      "name": "neck",
+      "parent": "Spine"
+    },
+    {
+      "name": "Head",
+      "parent": "neck"
+    },
+    {
+      "name": "head_end",
+      "parent": "Head"
+    },
+    {
+      "name": "headfront",
+      "parent": "Head"
+    },
+    {
+      "name": "LeftShoulder",
+      "parent": "Spine"
+    },
+    {
+      "name": "LeftArm",
+      "parent": "LeftShoulder"
+    },
+    {
+      "name": "LeftForeArm",
+      "parent": "LeftArm"
+    },
+    {
+      "name": "LeftHand",
+      "parent": "LeftForeArm"
+    },
+    {
+      "name": "RightShoulder",
+      "parent": "Spine"
+    },
+    {
+      "name": "RightArm",
+      "parent": "RightShoulder"
+    },
+    {
+      "name": "RightForeArm",
+      "parent": "RightArm"
+    },
+    {
+      "name": "RightHand",
+      "parent": "RightForeArm"
+    },
+    {
+      "name": "LeftUpLeg",
+      "parent": "Hips"
+    },
+    {
+      "name": "LeftLeg",
+      "parent": "LeftUpLeg"
+    },
+    {
+      "name": "LeftFoot",
+      "parent": "LeftLeg"
+    },
+    {
+      "name": "LeftToeBase",
+      "parent": "LeftFoot"
+    },
+    {
+      "name": "RightUpLeg",
+      "parent": "Hips"
+    },
+    {
+      "name": "RightLeg",
+      "parent": "RightUpLeg"
+    },
+    {
+      "name": "RightFoot",
+      "parent": "RightLeg"
+    },
+    {
+      "name": "RightToeBase",
+      "parent": "RightFoot"
+    }
+  ]
+}
