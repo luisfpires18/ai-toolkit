@@ -245,7 +245,7 @@ def parser():
     get.add_argument("--registry", default="assets.md")
     get.add_argument("--report", help="where to write the full report")
     get.set_defaults(run=source)
-    _source_module().ref_module.add_parser(sub, finish)
+    for hook in (_source_module().ref_module, __import__("generation")): hook.add_parser(sub, finish)
     prov = sub.add_parser("provenance", help="every asset file has an assets.md row with source and licence")
     prov.add_argument("folders", nargs="*", default=["assets"])
     prov.add_argument("--registry", default="assets.md")

@@ -23,6 +23,7 @@ from .manifests import (
     _engine_entry_issues,
 )
 from .contracts import load_contract, contract_issues
+from ..generation import profile_issues
 from .intersection import (
     DEFAULT_INTERSECTION_LIMIT, self_intersection_issues, _triangles_cross, _anticlockwise, _shared_area, _flatten,
     _inside,
