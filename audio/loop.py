@@ -78,6 +78,8 @@ def cut(path, settings, seconds, rate, channels):
                  f"[seam][body]concat=n=2:v=0:a=1[o]")
         return graph, want, None
     slack = round(settings["length_tolerance"] * rate)
+    if want is not None and want <= 2 * slack:
+        return None, None, f"loop: a {want / rate:.3f} s loop is too short for a zero-crossing seam"
     starts = rising(mono(pcm(path, channels, f"atrim=end_sample={WINDOW}")))
     if not starts:
         return None, None, f"loop: no rising zero crossing in the first {WINDOW} samples"
