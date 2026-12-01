@@ -1,7 +1,7 @@
 {
   "provider": "tripo",
   "class": "environment",
-  "operation": "text-to-3d",
+  "operation": "image-to-3d",
   "model": "v3.1-hd",
   "face_limit": 30000,
   "topology": "triangle",
@@ -12,7 +12,7 @@
   "segmentation": false,
   "rules": [],
   "why": {
-    "operation": "the Tripo adapter's operation; its prices sit under text_to_model in common/prices.json until AIT-021 (the benchmarks ran image_to_model): https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
+    "operation": "image-to-3d (tripo_image_to_model), as the benchmarks ran it; prices under image_to_3d in common/prices.json: https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
     "model": "HD v3.1 (v3.1-20260211): one closed shell, 0 over-shared edges, 0 UV overlap on the waystone, 25 credits: https://github.com/luisfpires18/woo-runeforge/issues/674; rigid single-shell pieces",
     "face_limit": "30000, a quarter of the environment budget of 125000, room for LODs; no environment benchmark yet: https://platform.tripo3d.ai/docs/generation",
     "topology": "triangles: Tripo recommends triangles for static engine assets; every benchmark run used them: https://github.com/luisfpires18/woo-rts/issues/487",

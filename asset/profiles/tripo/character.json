@@ -1,7 +1,7 @@
 {
   "provider": "tripo",
   "class": "character",
-  "operation": "text-to-3d",
+  "operation": "image-to-3d",
   "model": "v3.1-hd",
   "face_limit": 2500,
   "topology": "triangle",
@@ -12,7 +12,7 @@
   "segmentation": false,
   "rules": [],
   "why": {
-    "operation": "the Tripo adapter's operation; its prices sit under text_to_model in common/prices.json until AIT-021 (the benchmarks ran image_to_model): https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
+    "operation": "image-to-3d (tripo_image_to_model), as the benchmarks ran it; prices under image_to_3d in common/prices.json: https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
     "model": "HD v3.1 from an approved T-pose picture (Tripo has no pose mode): the Warden passed 38/38 Unity tests, free rig fitted first time, 25 credits: https://github.com/luisfpires18/woo-rts/issues/487",
     "face_limit": "2500, the character budget (the Warden ran 12000 against the game's 16000 LOD0 budget): https://github.com/luisfpires18/woo-rts/issues/487",
     "topology": "triangles: Tripo recommends triangles for static engine assets; every benchmark run used them: https://github.com/luisfpires18/woo-rts/issues/487",

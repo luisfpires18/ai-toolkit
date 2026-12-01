@@ -1,0 +1,7 @@
+{
+  "_note": "synthetic, from the Tripo Studio MCP tool schemas (tripo_get_model_asset: short-lived GLB model_url, parts_known, part_names); not a recorded paid call",
+  "model_id": "00000000-0000-4000-8000-0000000000a1",
+  "model_url": "https://tripo-data.example.invalid/synthetic/model.glb",
+  "parts_known": true,
+  "part_names": ["body", "roof"]
+}
