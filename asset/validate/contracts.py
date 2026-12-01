@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 
 CLASSES_DIR = Path(__file__).resolve().parent.parent / "contracts" / "classes"
-KEYS = {"class", "max_triangles", "texture_sizes", "min_lods", "rig_required", "engine"}
+KEYS = {"class", "max_triangles", "texture_sizes", "min_lods", "rig_required", "engine", "lod_max_deviation",
+        "lod_max_normal_angle", "lod_thin"}  # lod_*: lod.adaptive_chain targets, lengths as fractions of the diagonal
 
 
 def load_contract(name, override=None):
