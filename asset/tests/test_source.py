@@ -11,6 +11,7 @@ from contextlib import redirect_stdout
 from unittest import mock
 
 from asset import source as src
+from asset.providers import base, meshy, polyhaven, tripo
 from common import usage
 
 POLYHAVEN = {"oak_tree_01": {"name": "Oak Tree 01", "tags": ["tree", "oak"], "categories": ["nature"]},
@@ -66,25 +67,25 @@ class SourceTest(unittest.TestCase):
         (self.dir / "state" / "allowances.json").write_text(json.dumps(limits))
 
     def run_source(self, net, name="Tree_Oak", **kwargs):
-        with mock.patch.object(src, "http", net.http), mock.patch.object(src, "fetch", net.fetch), \
-                mock.patch.object(src, "POLL", 0):
-            return src.source(name, self.dir / "assets", self.registry, **kwargs)
+        with mock.patch.object(base, "http", net.http), mock.patch.object(base, "fetch", net.fetch), \
+                mock.patch.object(base, "POLL", 0):
+            return src.source(name, self.dir / "assets", self.registry, start=self.dir, **kwargs)
 
     def test_meshy_needs_yes(self):
         net = Net()
-        issues, _ = self.run_source(net, env={"MESHY_API_KEY": "k"})
+        issues, _ = self.run_source(net, env={"MESHY_API_KEY": "k"}, provider="meshy")
         self.assertIn("owner's yes", issues[0])
         self.assertFalse(self.registry.exists())
         self.assertFalse(any("text-to-3d" in c for c in net.calls), "no credit spent without yes")
 
     def test_meshy_with_yes_records_row(self):
-        issues, report = self.run_source(Net(), env={"MESHY_API_KEY": "k"}, yes=True)
+        issues, report = self.run_source(Net(), env={"MESHY_API_KEY": "k"}, yes=True, provider="meshy")
         self.assertEqual(issues, [])
         self.assertTrue(report["file"].endswith("Tree_Oak.glb"))
         self.assertEqual(src.rows(self.registry)[0]["Source"], "MeshyAI")
 
     def test_meshy_run_writes_one_ledger_line(self):
-        self.run_source(Net(), env={"MESHY_API_KEY": "secret-key"}, yes=True)
+        self.run_source(Net(), env={"MESHY_API_KEY": "secret-key"}, yes=True, provider="meshy")
         found = usage.entries()
         self.assertEqual(len(found), 1)
         self.assertEqual((found[0]["provider"], found[0]["estimated"], found[0]["actual"], found[0]["task_id"]),
@@ -95,7 +96,7 @@ class SourceTest(unittest.TestCase):
         self.allow(meshy=50)
         usage.log_call("meshy", 30, 30)
         net = Net()
-        issues, _ = self.run_source(net, env={"MESHY_API_KEY": "k"}, yes=True)
+        issues, _ = self.run_source(net, env={"MESHY_API_KEY": "k"}, yes=True, provider="meshy")
         self.assertIn("refused", issues[0])
         self.assertIn("allowance 50", issues[0])
         self.assertFalse(any("text-to-3d" in c for c in net.calls))
@@ -103,17 +104,19 @@ class SourceTest(unittest.TestCase):
 
     def test_no_request_leaves_the_known_endpoints(self):
         net = Net()
-        self.run_source(net, env={"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}, yes=True)
-        with mock.patch.object(src, "http", net.http):
+        for provider in ("meshy", "tripo", "polyhaven"):
+            self.run_source(net, env={"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}, yes=True, provider=provider)
+        with mock.patch.object(base, "http", net.http):
             src.balances({"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"})
-        allowed = (src.MESHY, src.TRIPO, src.POLYHAVEN, src.ELEVENLABS)
+        allowed = (meshy.MESHY, tripo.TRIPO, polyhaven.POLYHAVEN, src.ELEVENLABS)
         self.assertTrue(net.calls)
-        for url in [c for c in net.calls if "https://meshy/" not in c and "https://tripo/" not in c]:
+        for url in [c for c in net.calls if not c.startswith(("https://meshy/", "https://tripo/", "https://ph/"))]:
             self.assertTrue(url.startswith(allowed), url)
         hosts = {"api.meshy.ai", "api.tripo3d.ai", "api.polyhaven.com", "api.elevenlabs.io", "sketchfab.com",
                  "poly.pizza"}
-        for host in re.findall(r"https://([^/\"'{]+)", Path(src.__file__).read_text()):
-            self.assertIn(host, hosts)
+        for path in [Path(src.__file__), *Path(base.__file__).parent.glob("*.py")]:
+            for host in re.findall(r"https://([^/\"'{]+)", path.read_text()):
+                self.assertIn(host, hosts, path)
 
     def test_usage_command_labels_and_fails_over_allowance(self):
         spec = importlib.util.spec_from_file_location("asset_cli", Path(src.__file__).parent / "cli.py")
@@ -122,7 +125,7 @@ class SourceTest(unittest.TestCase):
         usage.log_call("meshy", 30, 30)
         self.allow(meshy=20)
         report, out = self.dir / "usage.json", io.StringIO()
-        with mock.patch.object(src, "http", Net().http), redirect_stdout(out):
+        with mock.patch.object(base, "http", Net().http), redirect_stdout(out):
             code = cli.main(["usage", "--report", str(report)])
         text = out.getvalue()
         self.assertEqual(code, 1)
@@ -132,7 +135,7 @@ class SourceTest(unittest.TestCase):
 
     def test_source_meshy_run_writes_provenance_json(self):
         prompt = "low poly oak tree"
-        self.run_source(Net(), env={"MESHY_API_KEY": "secret-key"}, yes=True, prompt=prompt)
+        self.run_source(Net(), env={"MESHY_API_KEY": "secret-key"}, yes=True, prompt=prompt, provider="meshy")
         data = json.loads((self.dir / "assets/Tree_Oak/provenance.json").read_text())
         self.assertEqual((data["provider"], data["task_id"], data["prompt"], data["licence"]),
                          ("meshy", "ref", prompt, "Meshy terms"))
@@ -143,18 +146,17 @@ class SourceTest(unittest.TestCase):
         self.assertEqual((data["file"], len(data["sha256"])), ("Tree_Oak.glb", 64))
         self.assertNotIn("secret-key", json.dumps(data))
 
-    def test_source_provider_picks_one_and_keeps_default_order(self):
+    def test_source_provider_tripo_uses_tripo_alone(self):
         net = Net()
         keys = {"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}
-        _, report = self.run_source(net, env=keys, yes=True, only="tripo")
+        _, report = self.run_source(net, env=keys, yes=True, provider="tripo")
         self.assertEqual(report["source"], "Tripo AI")
-        self.assertFalse(any("text-to-3d" in c for c in net.calls))
+        self.assertFalse(any("meshy" in c or "polyhaven" in c for c in net.calls), net.calls)
         self.assertEqual(json.loads((self.dir / "assets/Tree_Oak/provenance.json").read_text())["provider"], "tripo")
-        _, report = self.run_source(Net(), name="Rock", env=keys, yes=True)
-        self.assertEqual(report["source"], "MeshyAI")
 
     def test_source_free_run_writes_no_provenance_json(self):
-        self.run_source(Net(), env={})
+        issues, report = self.run_source(Net(), env={}, free=True)  # deprecated alias of provider="polyhaven"
+        self.assertEqual((issues, report["provider"]), ([], "polyhaven"))
         self.assertFalse((self.dir / "assets/Tree_Oak/provenance.json").exists())
 
     def cli(self, *argv):
@@ -185,20 +187,25 @@ class SourceTest(unittest.TestCase):
         self.assertEqual(self.cli("Orc", "--record", "Tripo AI", "--licence", "x", "--task-id", "Y"), 1)
         self.assertFalse((self.dir / "assets/Orc").exists())
 
-    def test_tripo_when_meshy_is_out_of_credits(self):
-        issues, report = self.run_source(Net(meshy=0), env={"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}, yes=True)
-        self.assertEqual((issues, report["source"]), ([], "Tripo AI"))
-        self.assertIn("balance 0", report["log"][0])
+    def test_source_meshy_out_of_credits_fails_without_fallback(self):
+        net = Net(meshy=0)
+        issues, report = self.run_source(net, env={"MESHY_API_KEY": "k", "TRIPO_API_KEY": "t"}, yes=True,
+                                         provider="meshy")
+        self.assertEqual(issues, ["MeshyAI: balance 0 below 30 credits"])
+        self.assertNotIn("source", report)
+        self.assertFalse(any("tripo" in c or "polyhaven" in c for c in net.calls), net.calls)
+        self.assertFalse(self.registry.exists())
+        self.assertEqual(usage.entries(), [])
 
     def test_free_cc0_when_no_keys(self):
-        issues, report = self.run_source(Net(), env={}, processing="Blender")
+        issues, report = self.run_source(Net(), env={}, processing="Blender", provider="polyhaven")
         self.assertEqual(issues, [])
         self.assertTrue((self.dir / "assets/Tree_Oak/textures/bark.jpg").exists())
         row = src.rows(self.registry)[0]
         self.assertEqual((row["Licence"], row["Processing"]), ("CC0", "Blender"))
 
     def test_no_cc0_match_asks_with_link(self):
-        issues, report = self.run_source(Net(), name="Dragon_Statue", env={})
+        issues, report = self.run_source(Net(), name="Dragon_Statue", env={}, provider="polyhaven")
         self.assertIn("ask the owner", issues[0])
         self.assertIn("sketchfab.com", report["links"][0])
         self.assertFalse(self.registry.exists())
@@ -206,10 +213,10 @@ class SourceTest(unittest.TestCase):
     def test_include_outside_folder_refused(self):
         net = Net()
         bad = {"gltf": {"1k": {"gltf": {"url": "u", "include": {"../../evil.py": {"url": "u"}}}}}}
-        with mock.patch.object(src, "http", lambda url, data=None, key=None: bad), \
-                mock.patch.object(src, "fetch", net.fetch):
+        with mock.patch.object(base, "http", lambda url, data=None, key=None: bad), \
+                mock.patch.object(base, "fetch", net.fetch):
             with self.assertRaises(ValueError):
-                src.polyhaven_get("x", self.dir / "assets" / "x")
+                polyhaven.polyhaven_get("x", self.dir / "assets" / "x")
 
     def test_record_updates_row_and_keeps_issue(self):
         self.registry.write_text("# Assets\n\n| Name | Source | Processing | Licence | Issue |\n"

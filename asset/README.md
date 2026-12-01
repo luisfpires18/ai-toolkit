@@ -20,7 +20,7 @@ Shared Blender Python for building game assets in the Weapons of Order repositor
 | `lod.py` | `lod_chain` (collapse-decimated `<base>_LOD<n>` copies), `deviation`, `normal_deviation`, `screen_heights` |
 | `export.py` | `fbx` with `FBX_SETTINGS`; `fbx_rig` with `FBX_RIG_SETTINGS`; `gltf` with `GLTF_SETTINGS`; `PRESETS`, `for_engine`; `provenance` and `stamp` (custom properties that travel in the FBX and the `.blend`) |
 | `sprite.py` | `sheets` (2D sprite sheets rendered from a 3D model, one per clip), `sheet_issues` (frame size, grid, transparency) |
-| `source.py` | System Python: `source` (Meshy, Tripo, Poly Haven CC0), `record` and `rows` for `assets.md`, `provenance_issues`; `provenance.py` writes `assets/<name>/provenance.json` |
+| `source.py` | System Python: `source` (through the owner's provider: `providers/` holds the Meshy, Tripo and Poly Haven CC0 adapters and `resolve`), `record` and `rows` for `assets.md`, `provenance_issues`; `provenance.py` writes `assets/<name>/provenance.json` |
 | `manifest.py` | `build` (optional `rig`, `lods`, `budget`, `engines`), `engine_entry`, `ENGINE_AXES`, `ENGINE_IMPORT`, `rig_entry`, `lod_entry`, `write`, `read`, `texture_entry`, `index`, `index_entry`; `UNITY_IMPORT` (importer settings per map kind), `URP_SLOTS` |
 | `validate/` (package: `mesh`, `uvs`, `textures`, `manifests`, `intersection`, `rigs`, `fbx`, `gltf`, `engines`, `reports`; `from asset import validate` re-exports the names below) | `asset_report` / `passed`; `bone_issues`, `skin_issues`, `clip_issues`, `fbx_rig_issues`, `rig_report`; `lod_issues`; `triangle_quality_issues`, `draw_calls`, `texture_memory`, `budget`, `budget_report`; `gltf_issues`, `unreal_issues`, `godot_issues`; `mesh_issues`, `transform_issues`, `bounds_issues`, `material_issues`, `pbr_issues`, `uv_issues`, `uv_island_issues`, `density_issues`, `island_count`, `budget_issues`, `shell_count` / `shell_issues`, `interior_face_issues`, `ngon_issues`, `self_intersection_issues`, `feature_size_issues`, `texture_issues`, `normal_map_issues`, `manifest_issues`, `urp_issues`, `urp_unconsumed`, `fbx_issues` (reads the FBX back, corner normals included); `stats`, `fingerprint` |
 
@@ -103,15 +103,15 @@ sys.exit(0 if validate.passed(report) else 1)
 
 ## Sourcing, provenance and sprites
 
-The order is in ai-workflow `modules/assets.md`; these commands run it. Run them from the game repository root.
+The owner selects the provider; these commands use it and never switch. Run them from the game repository root.
 
 ```bash
-python asset/cli.py source Tree_Oak --prompt "low poly oak tree"   # stops: asks the owner's yes before credits
-python asset/cli.py source Tree_Oak --prompt "low poly oak tree" --yes
+python asset/cli.py source Tree_Oak --provider meshy --prompt "low poly oak tree"   # stops: asks the owner's yes
+python asset/cli.py source Tree_Oak --provider meshy --prompt "low poly oak tree" --yes
 python asset/cli.py provenance assets                             # CI gate: every file has a row
 ```
 
-Every Meshy or Tripo model gets `assets/<name>/provenance.json` (provider, model version, task id, prompt, estimated and actual cost, licence, date, toolkit version and commit, file hash); `provenance` FAILs a Meshy or Tripo row without it. `--provider meshy|tripo` uses one provider; the default order stays Meshy, Tripo, Poly Haven. Keys: `MESHY_API_KEY`, `TRIPO_API_KEY` (Tripo is skipped while unset; the Tripo path calls the OpenAPI and bills the Tripo OpenAPI account, not the Tripo Studio subscription that the Tripo MCP uses). Without keys or credits it falls back to Poly Haven, which is all CC0. Anything else is never downloaded: the FAIL line gives a search link, the owner fetches it, then `source <name> --record "Free asset (Sketchfab, CC-BY: <author>)" --licence CC-BY` writes the row. Add `--blender` once Blender adjusted the asset.
+Every Meshy or Tripo model gets `assets/<name>/provenance.json` (provider, model version, task id, prompt, estimated and actual cost, licence, date, toolkit version and commit, file hash); `provenance` FAILs a Meshy or Tripo row without it. The provider is `--provider meshy|tripo|polyhaven`, else `ASSET_PROVIDER`, else `asset_provider: <name>` in `.ai/PROJECT.md`; with none set `source` FAILs. There is no default and no fallback: a missing key, a short balance or a provider error FAILs naming that provider. Keys: `MESHY_API_KEY`, `TRIPO_API_KEY` (the Tripo path calls the OpenAPI and bills the Tripo OpenAPI account, not the Tripo Studio subscription that the Tripo MCP uses). Poly Haven needs no key and is all CC0 (`--free` is a deprecated alias of `--provider polyhaven`). Anything else is never downloaded: the FAIL line gives a search link, the owner fetches it, then `source <name> --record "Free asset (Sketchfab, CC-BY: <author>)" --licence CC-BY` writes the row. Add `--blender` once Blender adjusted the asset.
 
 ### Animation recipe (Meshy MCP)
 

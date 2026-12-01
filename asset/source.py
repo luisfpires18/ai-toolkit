@@ -1,113 +1,37 @@
 """Model sourcing and the assets.md registry. System Python, stdlib only, no bpy.
 
-Order (ai-workflow modules/assets.md): Meshy, then Tripo, then a free CC0 model from Poly Haven. Paid steps spend
-credits only with yes=True (the owner's yes). A model that is not CC0 is never downloaded: the owner gets a link.
+The owner selects the provider (meshy, tripo or polyhaven: providers.resolve); there is no default and no fallback.
+Paid steps spend credits only with yes=True (the owner's yes). A model that is not CC0 is never downloaded: the owner
+gets a link.
 """
-import json
-import re
 import sys
-import time
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the folder that holds common/
 from common import usage  # noqa: E402
 try:
     from . import provenance as prov
+    from . import providers
+    from .providers import base, meshy, tripo
 except ImportError:  # cli.py imports this file as a top-level module, outside the asset package
     import provenance as prov
+    import providers
+    from providers import base, meshy, tripo
 
 HEADER = ["Name", "Source", "Processing", "Licence", "Issue"]
-MESHY = "https://api.meshy.ai/openapi"
-TRIPO = "https://api.tripo3d.ai/v2/openapi"
-POLYHAVEN = "https://api.polyhaven.com"
 ELEVENLABS = "https://api.elevenlabs.io/v1"  # read-only: the subscription figures
-POLL = 10  # seconds between task polls; tests set 0
-TIMEOUT = 1800
-MODELS = {"meshy": "latest (text-to-3d preview, then refine)", "tripo": "default (text_to_model)"}
 SIDECARS = (".meta", ".import", ".uid")  # engine files that follow their asset
 BLANK = {"", "-", "?", "unknown", "tbd"}
 PAID_SOURCES = ("meshy", "tripo")  # a row whose Source starts with these needs provenance.json
 
 
-def http(url, data=None, key=None, auth="Authorization"):
-    """GET, or POST when data is given; returns the decoded JSON."""
-    headers = {"Content-Type": "application/json", "User-Agent": "ai-toolkits-asset"}
-    if key:
-        headers[auth] = f"Bearer {key}" if auth == "Authorization" else key
-    body = json.dumps(data).encode() if data is not None else None
-    with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=60) as reply:
-        return json.load(reply)
-
-
-def fetch(url, path):
-    """Download url to path; returns the path."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    request = urllib.request.Request(url, headers={"User-Agent": "ai-toolkits-asset"})
-    with urllib.request.urlopen(request, timeout=300) as reply:
-        path.write_bytes(reply.read())
-    return path
-
-
-def wait(poll):
-    """poll() -> (state, task) with state 'done', 'failed' or anything else; returns the finished task."""
-    end = time.time() + TIMEOUT
-    while time.time() < end:
-        state, task = poll()
-        if state == "done":
-            return task
-        if state == "failed":
-            raise RuntimeError(f"task failed: {task}")
-        time.sleep(POLL)
-    raise TimeoutError(f"task not finished after {TIMEOUT} s")
-
-
-def meshy_balance(key):
-    return http(f"{MESHY}/v1/balance", key=key)["balance"]
-
-
-def meshy_make(prompt, out, key):
-    """Text to 3D preview, then refine (texture); returns (the GLB path, the refine task id)."""
-    def task(mode, extra):
-        made = http(f"{MESHY}/v2/text-to-3d", {"mode": mode, **extra}, key)["result"]
-        def poll():
-            got = http(f"{MESHY}/v2/text-to-3d/{made}", key=key)
-            state = {"SUCCEEDED": "done", "FAILED": "failed", "CANCELED": "failed"}.get(got["status"], "")
-            return state, got
-        return made, wait(poll)
-    preview, _ = task("preview", {"prompt": prompt, "ai_model": "latest"})
-    refine_id, refined = task("refine", {"preview_task_id": preview})
-    return fetch(refined["model_urls"]["glb"], out / f"{out.name}.glb"), refine_id
-
-
-def tripo_balance(key):
-    return http(f"{TRIPO}/user/balance", key=key)["data"]["balance"]
-
-
-def tripo_make(prompt, out, key):
-    """Text to model; returns (the GLB path, the task id)."""
-    made = http(f"{TRIPO}/task", {"type": "text_to_model", "prompt": prompt}, key)["data"]["task_id"]
-    def poll():
-        got = http(f"{TRIPO}/task/{made}", key=key)["data"]
-        state = {"success": "done", "failed": "failed", "cancelled": "failed", "banned": "failed",
-                 "expired": "failed"}.get(got["status"], "")
-        return state, got
-    output = wait(poll)["output"]
-    return fetch(output.get("pbr_model") or output["model"], out / f"{out.name}.glb"), made
-
-
 def elevenlabs_balance(key):
     """Characters left on the subscription."""
-    got = http(f"{ELEVENLABS}/user/subscription", key=key, auth="xi-api-key")
+    got = base.http(f"{ELEVENLABS}/user/subscription", key=key, auth="xi-api-key")
     return got["character_limit"] - got["character_count"]
 
 
-# label, key variable, usage.PRICES provider (the cost of one model is read from that table), balance, make, licence
-PAID = (("MeshyAI", "MESHY_API_KEY", "meshy", meshy_balance, meshy_make, "Meshy terms"),
-        ("Tripo AI", "TRIPO_API_KEY", "tripo", tripo_balance, tripo_make, "Tripo terms"))
-BALANCES = {"meshy": ("MESHY_API_KEY", meshy_balance), "tripo": ("TRIPO_API_KEY", tripo_balance),
+BALANCES = {"meshy": ("MESHY_API_KEY", meshy.meshy_balance), "tripo": ("TRIPO_API_KEY", tripo.tripo_balance),
             "elevenlabs": ("ELEVENLABS_API_KEY", elevenlabs_balance)}
 
 
@@ -125,82 +49,55 @@ def balances(env):
     return found
 
 
-def words(text):
-    """Lower-case words of a name: Tree_Oak, tree-oak and TreeOak all give {'tree', 'oak'}."""
-    return set(re.sub(r"([a-z])([A-Z])", r"\1 \2", text).lower().replace("_", " ").replace("-", " ").split())
-
-
-def polyhaven_find(name):
-    """Poly Haven model id whose id, name, tags or categories hold every word of name, or None."""
-    wanted = words(name)
-    for asset_id, info in sorted(http(f"{POLYHAVEN}/assets?t=models").items()):
-        have = words(asset_id) | words(info.get("name", ""))
-        for tag in info.get("tags", []) + info.get("categories", []):
-            have |= words(tag)
-        if wanted <= have:
-            return asset_id
-    return None
-
-
-def polyhaven_get(asset_id, out):
-    """Download the 1k glTF and the files it includes into out; returns the .gltf path."""
-    gltf = http(f"{POLYHAVEN}/files/{asset_id}")["gltf"]["1k"]["gltf"]
-    for relative, include in gltf.get("include", {}).items():
-        target = (out / relative).resolve()
-        if not target.is_relative_to(out.resolve()):  # the listing comes from the network
-            raise ValueError(f"include outside the asset folder: {relative}")
-        fetch(include["url"], target)
-    return fetch(gltf["url"], out / f"{out.name}.gltf")
-
-
-def ask_links(name):
-    query = urllib.parse.quote(" ".join(sorted(words(name))))
-    return [f"https://sketchfab.com/search?q={query}&type=models&features=downloadable",
-            f"https://poly.pizza/search/{query}"]
-
-
-def source(name, out, registry, prompt=None, env=None, yes=False, free=False, processing="-", only=None):
-    """Walk the order for one model (only="meshy" or "tripo": that paid provider alone, then Poly Haven).
-    Returns (issues, report); a row and provenance.json are written only on success."""
-    env, target, log = env or {}, Path(out) / name, []
-    for label, variable, provider, balance, make, licence in () if free else PAID:
-        if only and only != provider:
-            continue
-        cost = usage.price(provider)["cost"]
-        key = env.get(variable)
-        if not key:
-            log.append(f"{label}: {variable} not set")
-            continue
-        credits = balance(key)
-        if credits < cost:
-            log.append(f"{label}: balance {credits} below {cost}")
-            continue
-        over = usage.refusal(provider, cost)  # a refusal even with yes
-        if over:
-            return [f"refused: {over}"], {"log": log}
-        if not yes:
-            return [f"needs the owner's yes to spend about {cost} {label} credits (balance {credits}); "
-                    f"rerun with --yes, or --free"], {"log": log}
-        entry = usage.log_call(provider, cost, cost)  # before the call: a crash still leaves the estimate
-        path, task_id = make(prompt or name, target, key)
-        try:
-            actual = credits - balance(key)
-        except (OSError, ValueError, KeyError):
-            actual = None
-        usage.settle(entry, actual, task_id)
-        record(registry, name, label, licence, processing)
-        prov.write(target, provider, MODELS[provider], task_id, prompt or name, licence, cost, actual,
-                   usage.price(provider)["unit"])
-        return [], {"log": log, "file": str(path), "source": label}
-    found = polyhaven_find(name)
-    if found:
-        path = polyhaven_get(found, target)
-        label = f"Free asset (Poly Haven: {found})"
-        record(registry, name, label, "CC0", processing)
-        return [], {"log": log, "file": str(path), "source": label}
-    links = ask_links(name)
-    log.append("Poly Haven: no CC0 match")
-    return [f"no CC0 match: ask the owner before downloading from {links[0]}"], {"log": log, "links": links}
+def source(name, out, registry, prompt=None, env=None, yes=False, free=False, processing="-", provider=None,
+           start="."):
+    """One model through the owner's provider only: provider= (the task flag), else ASSET_PROVIDER in env, else
+    .ai/PROJECT.md from start upward. free=True is the deprecated alias of provider="polyhaven". A missing key, short
+    balance or provider error is an issue naming that provider. Returns (issues, report); a row and provenance.json
+    are written only on success."""
+    env, target = env or {}, Path(out) / name
+    if free:
+        if provider not in (None, "polyhaven"):
+            return [f"--free means --provider polyhaven, not {provider}"], {}
+        provider = "polyhaven"
+    try:
+        provider, where = providers.resolve(provider, env, start)
+    except ValueError as error:
+        return [str(error)], {}
+    adapter, report = providers.get(provider, env), {"provider": provider, "provider_from": where}
+    job = {"provider": provider, "operation": "text-to-3d", "model": None, "settings": {}, "reference": None,
+           "prompt": prompt or name, "name": name, "out": target}
+    try:
+        plan = adapter.plan(job)
+        cost, actual = plan["cost"], None
+        if cost:
+            over = usage.refusal(provider, cost)  # a refusal even with yes
+            if over:
+                return [f"refused: {over}"], report
+            if not yes:
+                return [f"needs the owner's yes to spend about {cost} {adapter.label} credits "
+                        f"(balance {plan['balance']}); rerun with --yes"], report
+            entry = usage.log_call(provider, cost, cost)  # before the call: a crash still leaves the estimate
+        result = adapter.submit(job)
+        if cost:
+            try:
+                actual = plan["balance"] - adapter.balance()
+            except (OSError, ValueError, KeyError):
+                actual = None
+            usage.settle(entry, actual, result["task_id"])
+    except base.ProviderError as error:
+        return [str(error)], report
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
+        return [f"{adapter.label}: {type(error).__name__}: {error}"], report
+    if not result["file"]:
+        return [f"{adapter.label}: no CC0 match: ask the owner before downloading from {result['links'][0]}"], \
+            {**report, "links": result["links"]}
+    fields = adapter.record(result)
+    record(registry, name, fields["source"], fields["licence"], processing)
+    if cost:
+        prov.write(target, provider, fields["model"], result["task_id"], job["prompt"], fields["licence"], cost,
+                   actual, plan["unit"])
+    return [], {**report, "file": str(result["file"]), "source": fields["source"]}
 
 
 def cells(line):
@@ -242,8 +139,9 @@ def record_provenance(out, name, provider, task_id=None, prompt=None, model=None
     """provenance.json for a model made through an MCP call; the cost comes from the usage ledger line with this task
     id (null when there is none). Returns the path."""
     estimated, actual = prov.ledger_cost(usage.entries(env), provider, task_id)
-    return prov.write(Path(out) / name, provider, model or MODELS[provider], task_id, prompt, licence, estimated,
-                      actual, usage.price(provider)["unit"])
+    model = model or providers.ADAPTERS[provider].capabilities["text-to-3d"]
+    return prov.write(Path(out) / name, provider, model, task_id, prompt, licence, estimated, actual,
+                      usage.price(provider)["unit"])
 
 
 def provenance_issues(registry, folders):
