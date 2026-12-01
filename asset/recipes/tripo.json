@@ -1,0 +1,12 @@
+{
+  "provider": "tripo",
+  "why": "Tripo outputs welded thin two-sided parts, fused stance poses and ground plates: https://github.com/luisfpires18/woo-rts/issues/493 https://github.com/luisfpires18/woo-rts/issues/499 https://github.com/luisfpires18/woo-runeforge/issues/678",
+  "steps": [
+    {"run": "split_overshared_edges"},
+    {"run": "fix_shell_winding"},
+    {"run": "remove_ground_plate", "only": ["building", "environment"]}
+  ],
+  "reject": [
+    {"rule": "fused-surface-on-rigged-class", "when": {"class_rig_required": true}, "check": "fused_surface_issues", "max": 0}
+  ]
+}
