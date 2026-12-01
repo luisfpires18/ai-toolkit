@@ -1,0 +1,5 @@
+{
+  "_note": "synthetic, from docs: the Meshy MCP create tools return {task_id, status} (server instructions); not a recorded paid call",
+  "task_id": "synthetic-i23d-0001",
+  "status": "PENDING"
+}

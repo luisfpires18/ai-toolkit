@@ -1,0 +1,12 @@
+{
+  "_note": "synthetic, from docs: https://docs.meshy.ai/en/api/rigging-and-animation (GET /openapi/v1/rigging/:id, SUCCEEDED); not a recorded paid call",
+  "id": "synthetic-rig-0001",
+  "type": "rig",
+  "status": "SUCCEEDED",
+  "progress": 100,
+  "result": {
+    "rigged_character_glb_url": "https://assets.meshy.ai/synthetic/rigged.glb",
+    "rigged_character_fbx_url": "https://assets.meshy.ai/synthetic/rigged.fbx",
+    "basic_animations": {"walking_glb_url": "https://assets.meshy.ai/synthetic/walk.glb", "running_glb_url": "https://assets.meshy.ai/synthetic/run.glb"}
+  }
+}
