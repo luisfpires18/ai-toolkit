@@ -1,0 +1,25 @@
+{
+  "provider": "tripo",
+  "class": "environment",
+  "operation": "text-to-3d",
+  "model": "v3.1-hd",
+  "face_limit": 30000,
+  "topology": "triangle",
+  "texture_size": 2048,
+  "texture_model": "standard",
+  "pbr": false,
+  "delight": true,
+  "segmentation": false,
+  "rules": [],
+  "why": {
+    "operation": "the Tripo adapter's operation; its prices sit under text_to_model in common/prices.json until AIT-021 (the benchmarks ran image_to_model): https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
+    "model": "HD v3.1 (v3.1-20260211): one closed shell, 0 over-shared edges, 0 UV overlap on the waystone, 25 credits: https://github.com/luisfpires18/woo-runeforge/issues/674; rigid single-shell pieces",
+    "face_limit": "30000, a quarter of the environment budget of 125000, room for LODs; no environment benchmark yet: https://platform.tripo3d.ai/docs/generation",
+    "topology": "triangles: Tripo recommends triangles for static engine assets; every benchmark run used them: https://github.com/luisfpires18/woo-rts/issues/487",
+    "texture_size": "texture standard (2K) in every benchmark run: https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
+    "texture_model": "texture standard (2K), not detailed: https://github.com/luisfpires18/woo-runeforge/issues/674 https://platform.tripo3d.ai/docs/generation",
+    "pbr": "PBR off in every benchmark run: https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
+    "delight": "de-light on (delight true) removes baked shading from the texture; used on the bow and waystone: https://github.com/luisfpires18/woo-runeforge/issues/674",
+    "segmentation": "one closed shell: the HD waystone came out as 1 part with 0 open edges, usable as a collider: https://github.com/luisfpires18/woo-runeforge/issues/674"
+  }
+}

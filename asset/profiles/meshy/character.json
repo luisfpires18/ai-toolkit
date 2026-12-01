@@ -1,0 +1,23 @@
+{
+  "provider": "meshy",
+  "class": "character",
+  "operation": "image-to-3d",
+  "model": "meshy-t2.5",
+  "target_polycount": 2500,
+  "topology": "triangle",
+  "texture_size": 2048,
+  "texture_model": "meshy-n1",
+  "pbr": false,
+  "pose_mode": "t-pose",
+  "rules": [],
+  "why": {
+    "operation": "Meshy smart topology (meshy-t2, meshy-t2.5) is single-image to 3D only: https://docs.meshy.ai/en/api/models",
+    "model": "meshy-t2.5 for a character to rig; the accepted Warden: https://github.com/luisfpires18/woo-rts/issues/487 https://docs.meshy.ai/en/api/models",
+    "target_polycount": "2500, the character budget (the benchmark ran 12000 against a game's own 16000 LOD0 budget, so a game overrides it): https://github.com/luisfpires18/woo-rts/issues/487",
+    "topology": "triangles: the engines import triangles and the class budget counts them: https://docs.meshy.ai/en/api/image-to-3d",
+    "texture_size": "2K texture, as every Meshy baseline in the benchmarks: https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
+    "texture_model": "meshy-n1 is Meshy's texture model for smart-topology game assets (2K, no PBR): https://docs.meshy.ai/en/api/models",
+    "pbr": "PBR off in every benchmark run; meshy-n1 refuses it: https://github.com/luisfpires18/woo-runeforge/issues/674 https://docs.meshy.ai/en/api/models",
+    "pose_mode": "Meshy's T-pose mode posed the accepted Warden from a combat-stance picture, so the free rig fitted: https://github.com/luisfpires18/woo-rts/issues/487 https://docs.meshy.ai/en/api/image-to-3d"
+  }
+}

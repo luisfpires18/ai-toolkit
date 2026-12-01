@@ -1,0 +1,21 @@
+{
+  "provider": "meshy",
+  "class": "weapon",
+  "operation": "image-to-3d",
+  "model": "meshy-t2",
+  "target_polycount": 3000,
+  "topology": "triangle",
+  "texture_size": 2048,
+  "texture_model": "meshy-n1",
+  "pbr": false,
+  "rules": [],
+  "why": {
+    "operation": "Meshy smart topology (meshy-t2, meshy-t2.5) is single-image to 3D only: https://docs.meshy.ai/en/api/models",
+    "model": "meshy-t2 smart topology; the sword and bow baselines: https://github.com/luisfpires18/woo-runeforge/issues/674 https://docs.meshy.ai/en/api/models",
+    "target_polycount": "3000, under the weapon budget of 3500; the bow baseline ran meshy-t2 at 3000: https://github.com/luisfpires18/woo-runeforge/issues/674",
+    "topology": "triangles: the engines import triangles and the class budget counts them: https://docs.meshy.ai/en/api/image-to-3d",
+    "texture_size": "2K texture, as every Meshy baseline in the benchmarks: https://github.com/luisfpires18/woo-runeforge/issues/674 https://github.com/luisfpires18/woo-rts/issues/487",
+    "texture_model": "meshy-n1 is Meshy's texture model for smart-topology game assets (2K, no PBR): https://docs.meshy.ai/en/api/models",
+    "pbr": "PBR off in every benchmark run; meshy-n1 refuses it: https://github.com/luisfpires18/woo-runeforge/issues/674 https://docs.meshy.ai/en/api/models"
+  }
+}

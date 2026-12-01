@@ -1,6 +1,6 @@
 """The provider adapter interface and the HTTP helpers every adapter shares. System Python, stdlib only, no bpy.
 
-A job is a dict: provider, operation ("text-to-3d"), model (None: the adapter's default), settings ({}), reference
+A job is a dict: provider, operation ("text-to-3d"), model (None: the adapter's default; or a model an asset/profiles file names), settings ({}), reference
 (None, or a reference.json dict), class (optional: "character" turns on the pose gate), prompt, name and out (the asset folder). An adapter only ever talks to its own provider: a missing key, a short
 balance or a provider error raises ProviderError naming it, and nothing hands the job to another provider.
 """
@@ -11,8 +11,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder that holds common/
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # asset/: reference.py is stdlib only
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # asset/: reference.py, generation.py are stdlib only
 from common import prices  # noqa: E402
+import generation  # noqa: E402
 import reference  # noqa: E402
 
 POLL = 10  # seconds between task polls; tests set 0
@@ -91,12 +92,13 @@ class Provider:
 
     def plan(self, job):
         """What submit(job) would do and cost, read-only: {provider, operation, model, cost, unit, balance}.
-        Raises ProviderError when the operation or model is not offered, the key is missing or the balance short."""
+        Raises ProviderError when the operation or model (the default or one a profile names) is not offered,
+        the key is missing or the balance short."""
         op = job.get("operation", "text-to-3d")
         if op not in self.capabilities:
             raise self.fail(f"cannot do {op} (offers: {', '.join(self.capabilities)})")
-        if job.get("model") not in (None, self.capabilities[op]):
-            raise self.fail(f"model {job['model']!r} cannot be chosen yet for {op}")
+        if job.get("model") not in (None, self.capabilities[op], *generation.models(self.name, op)):
+            raise self.fail(f"model {job['model']!r} is in no {self.name} {op} profile (asset/profiles/{self.name}/)")
         issues = reference.pose_issues(job.get("class"), job.get("reference"), self)
         if issues:
             raise ProviderError("; ".join(issues))
@@ -106,7 +108,8 @@ class Provider:
         credits = self.balance()
         if credits is not None and credits < price["cost"]:
             raise self.fail(f"balance {credits} below {price['cost']} {price['unit']}")
-        return {"provider": self.name, "operation": op, "model": self.capabilities[op], **price, "balance": credits}
+        return {"provider": self.name, "operation": op, "model": job.get("model") or self.capabilities[op], **price,
+                "balance": credits}
 
     def submit(self, job):
         """Run the job; returns a result dict: file (None when nothing was found), task_id, model, plus fields the
