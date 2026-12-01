@@ -1,0 +1,11 @@
+{
+  "_note": "synthetic, from docs: https://docs.meshy.ai/en/api/image-to-3d (GET /openapi/v1/image-to-3d/:id, SUCCEEDED); not a recorded paid call",
+  "id": "synthetic-i23d-0001",
+  "type": "image-to-3d",
+  "status": "SUCCEEDED",
+  "progress": 100,
+  "model_urls": {"glb": "https://assets.meshy.ai/synthetic/model.glb", "fbx": "https://assets.meshy.ai/synthetic/model.fbx"},
+  "texture_urls": [{"base_color": "https://assets.meshy.ai/synthetic/base_color.png"}],
+  "thumbnail_url": "https://assets.meshy.ai/synthetic/preview.png",
+  "task_error": {"message": ""}
+}

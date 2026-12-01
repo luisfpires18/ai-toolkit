@@ -70,6 +70,22 @@
     "verified": true,
     "note": "per action"
    }
+  },
+  "remesh": {
+   "default": {
+    "credits": 5,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   }
+  },
+  "auto_split": {
+   "default": {
+    "credits": 10,
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "checked": "2026-10-12",
+    "verified": true
+   }
   }
  },
  "tripo": {

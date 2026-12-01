@@ -1,0 +1,7 @@
+{
+  "_note": "synthetic, from docs: https://docs.meshy.ai/en/api/auto-split (GET /openapi/v1/print/split/:id, SUCCEEDED); not a recorded paid call",
+  "id": "synthetic-split-0001",
+  "type": "print-split",
+  "status": "SUCCEEDED",
+  "model_urls": {"glb": "https://assets.meshy.ai/synthetic/split.glb"}
+}
