@@ -4,7 +4,7 @@ the full report to disk (default asset/out/<command>/report.json, or --report FI
 
   bash scripts/blender.sh asset/cli.py validate <manifest.json> [--contract CLASS [--override FILE]] [--report FILE]   (needs Blender: imports bpy)
   python asset/cli.py engine smoke [--engines unity unreal godot] [--report FILE]  (system Python, no bpy)
-  python asset/cli.py source <name> [--prompt P] [--yes | --free] [--blender] [--provider meshy|tripo]   (system Python, network)
+  python asset/cli.py source <name> [--provider meshy|tripo|polyhaven] [--prompt P] [--yes] [--blender]   (system Python, network)
   python asset/cli.py provenance [folders...]                                            (system Python)
   python asset/cli.py usage [--report FILE]      (system Python; prints one line per provider, then the verdict)
   bash scripts/blender.sh asset/cli.py sprite <model> [--angles N] [--anims A B] [--frames F] [--size PX]
@@ -57,7 +57,8 @@ def _source_module():
 
 
 def source(args):
-    """Walk Meshy, Tripo, Poly Haven CC0 for one model, or record one fetched by hand; write its assets.md row."""
+    """One model through the owner's provider (--provider, ASSET_PROVIDER or .ai/PROJECT.md), or record one fetched by
+    hand; write its assets.md row."""
     src = _source_module()
     processing = "Blender" if args.blender else "-"
     if args.record:
@@ -67,7 +68,7 @@ def source(args):
             return finish("source", ["--task-id and --model need --provider"], {}, args.report)
         src.record(args.registry, args.name, args.record, args.licence, processing)
         report = {"source": args.record}
-        if args.provider:  # a model made through the Meshy or Tripo MCP
+        if args.provider in src.PAID_SOURCES:  # a model made through the Meshy or Tripo MCP
             report["provenance"] = str(src.record_provenance(args.out, args.name, args.provider, args.task_id,
                                                              args.prompt, args.model, args.licence))
         return finish("source", [], report, args.report)
@@ -205,12 +206,13 @@ def parser():
     get.add_argument("name")
     get.add_argument("--prompt", help="text for Meshy or Tripo (default: the name)")
     get.add_argument("--yes", action="store_true", help="the owner approved spending credits")
-    get.add_argument("--free", action="store_true", help="skip Meshy and Tripo")
+    get.add_argument("--free", action="store_true", help="deprecated: same as --provider polyhaven")
     get.add_argument("--blender", action="store_true", help="the asset was adjusted in Blender")
     get.add_argument("--record", metavar="SOURCE", help="only write the row, for a model fetched by hand")
     get.add_argument("--licence", help="licence for --record")
-    get.add_argument("--provider", choices=["meshy", "tripo"], help="use only this paid provider; with --record, "
-                     "the one that made the model (writes provenance.json)")
+    get.add_argument("--provider", choices=["meshy", "tripo", "polyhaven"], help="the owner's provider (wins over "
+                     "ASSET_PROVIDER and .ai/PROJECT.md asset_provider:); with --record, the one that made the model "
+                     "(meshy or tripo write provenance.json)")
     get.add_argument("--task-id", help="provider task id for --record --provider")
     get.add_argument("--model", help="model version for --record --provider")
     get.add_argument("--out", default="assets", help="the model goes to OUT/<name>/")
