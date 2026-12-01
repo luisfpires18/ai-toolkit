@@ -250,7 +250,7 @@ def parser():
     prov.add_argument("--registry", default="assets.md")
     prov.add_argument("--report", help="where to write the full report")
     prov.set_defaults(run=provenance)
-    for hook in (_source_module().ref_module, *map(__import__, ("generation", "recipe", "palette", "produce", "legacy"))): hook.add_parser(sub, finish)
+    for hook in (_source_module().ref_module, *map(__import__, ("generation", "recipe", "palette", "produce", "legacy", "licence"))): hook.add_parser(sub, finish)
     spent = sub.add_parser("usage", help="allowance, local estimated and actual spend, account balance per provider")
     spent.add_argument("action", nargs="?", choices=["reconcile"], help="reconcile: match balance drops to ledger lines")
     spent.add_argument("--report", help="where to write the full report")

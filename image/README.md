@@ -17,10 +17,13 @@ python image/cli.py check art/icon.png --size 64x64 --pot --alpha --max-bytes 20
 python image/cli.py fit raw/hero.png --size 64x64 --out art/sprites --filter nearest --trim --pad
 python image/cli.py fit raw/knight.png --size 64x64 --out art/units --trim --pad --pivot bottom   # feet on the frame's bottom centre
 python image/cli.py sheet-check art/hero_walk.png --frame 32x32 --grid 3x4
+python image/cli.py licence openai --project game   # may this route make art for the game
 python image/examples/pixel_art.py   # makes a sprite, fits it with nearest, checks it, in image/examples/out/
 ```
 
 `fit` writes `<out>/<stem>.png` and refuses, with exit 1 and no file touched, when that file exists or is the input. Remove the old output yourself to redo it. Use `--filter nearest` for pixel art: it only reuses source colours, so edges stay hard. The default `lanczos` suits painted or generated art.
+
+Commercial licence check (AIT-031): `common/licences.json` records, per provider route, whether commercial use is `allowed`, `refused` or `unknown`, with the official source URL and the date it was verified. A game's `.ai/PROJECT.md` says `commercial: true|false` (missing counts as `true`) and names the owner's account route per provider with `licence_routes: elevenlabs/api/creator, meshy/pro`. Only the owner adds `owner_approved: YYYY-MM-DD` to an entry. Inside such a commercial project a route that is not both `allowed` and `owner_approved`, or no route, prints `FAIL: licence: ...` before any provider call, copy or registry row. Outside a project (no `.ai/PROJECT.md`: tests, examples) and in `commercial: false` projects nothing is blocked. `cli.py licence <provider> [--route R] [--project D]` shows the verdict. Image has no generation or import yet; AIT-038 adds them behind the same check.
 
 `sheet-check` is the Blender-free twin of `asset/cli.py sprite-check`: same checks, same issue texts. `asset/sprite.py` keeps its own Blender check.
 

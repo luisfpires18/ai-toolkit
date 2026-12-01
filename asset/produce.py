@@ -83,6 +83,7 @@ class Run:
 def produce(job_path, env=None):
     """Run the job; returns the report (also written to <out>/report.json). ValueError on a bad job file."""
     from asset import produce_stages as stages, providers  # cli.py imports this file as top-level `produce`
+    from common import licences
     env = os.environ if env is None else env
     job = load_job(job_path)
     run = Run(job)
@@ -90,6 +91,9 @@ def produce(job_path, env=None):
         name, where = providers.resolve(job.get("provider"), env, job["dir"])
     except ValueError as error:
         return _report(run, None, None, [str(error)])
+    refused = licences.check(name, job["dir"])[1]  # before any stage: no plan.json, no copy
+    if refused:
+        return _report(run, name, where, [refused])
     run.provider, run.adapter = name, providers.get(name, env)
     for stage in STAGES:
         if stage == "evidence" and run.obj is None:

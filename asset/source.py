@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the folder that holds common/
-from common import economics, usage  # noqa: E402
+from common import economics, licences, usage  # noqa: E402
 try:
     from . import legacy as legacy_module
     from . import provenance as prov
@@ -71,6 +71,9 @@ def source(name, out, registry, prompt=None, env=None, yes=False, free=False, pr
         provider, where = providers.resolve(provider, env, start)
     except ValueError as error:
         return [str(error)], {}
+    found, refused = licences.check(provider, start)  # before the adapter: its plan may read the balance online
+    if refused:
+        return [refused], {"provider": provider, "provider_from": where, "licence_check": found}
     adapter, report = providers.get(provider, env), {"provider": provider, "provider_from": where}
     job = {"provider": provider, "operation": "text-to-3d", "model": None, "settings": {}, "reference": None,
            "prompt": prompt or name, "name": name, "out": target}
@@ -107,7 +110,7 @@ def source(name, out, registry, prompt=None, env=None, yes=False, free=False, pr
     record(registry, name, fields["source"], fields["licence"], processing)
     if cost:
         prov.write(target, provider, fields["model"], result["task_id"], job["prompt"], fields["licence"], cost,
-                   actual, plan["unit"])
+                   actual, plan["unit"], licence_check=licences.kept(found))
     return [], {**report, "file": str(result["file"]), "source": fields["source"]}
 
 
@@ -155,7 +158,7 @@ def record_provenance(out, name, provider, task_id=None, prompt=None, model=None
     estimated, actual = prov.ledger_cost(usage.entries(env), provider, task_id)
     model = model or providers.ADAPTERS[provider].capabilities["text-to-3d"]
     return prov.write(Path(out) / name, provider, model, task_id, prompt, licence, estimated, actual,
-                      usage.price(provider)["unit"], reference)
+                      usage.price(provider)["unit"], reference, licence_check=licences.kept(licences.verdict(provider)))
 
 
 def covers(row, where):

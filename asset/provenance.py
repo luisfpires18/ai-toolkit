@@ -38,9 +38,9 @@ def ledger_cost(entries, provider, task_id):
 
 
 def write(folder, provider, model_version, task_id, prompt, licence, estimated=None, actual=None, unit=None,
-          reference=None, settings=None, operation=None):
+          reference=None, settings=None, operation=None, licence_check=None):
     """Write folder/provenance.json (folder is made); returns its path. reference: a reference.json dict or None;
-    settings (the request arguments) and operation are kept only when given."""
+    settings (the request arguments), operation and licence_check (common/licences.kept) are kept only when given."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     model = next((p for p in sorted(folder.iterdir()) if p.suffix.lower() in MODEL_SUFFIXES), None)
@@ -51,7 +51,7 @@ def write(folder, provider, model_version, task_id, prompt, licence, estimated=N
             "sha256": hashlib.sha256(model.read_bytes()).hexdigest() if model else None}
     if reference:  # the key is absent without one: provenance.json of M1 assets keeps its fields
         data["reference"] = reference
-    for key, value in ("operation", operation), ("settings", settings):
+    for key, value in ("operation", operation), ("settings", settings), ("licence_check", licence_check):
         if value:
             data[key] = value
     path = folder / NAME

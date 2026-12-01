@@ -5,8 +5,9 @@ the full report to disk (default audio/out/<command>/report.json, or --report FI
   python audio/cli.py process <file> --profile sfx|ui|voice|music|ambience --out D [--report FILE]
   python audio/cli.py validate <file|folder> --profile sfx|ui|voice|music|ambience [--report FILE]
   python audio/cli.py import <file> --source S --licence L [--dest D] [--registry assets.md] [--tool|--model T]
-                      [--prompt P|--voice-id V] [--characters N|--credits N] [--issue N] [--report FILE]
+                      [--prompt P|--voice-id V] [--characters N|--credits N] [--issue N] [--route R] [--report FILE]
   python audio/cli.py provenance [folder] [--report FILE]
+  python audio/cli.py licence <provider> [--route R] [--project D] [--report FILE]
 
 Agents call this contract and read API.md; they do not read the modules.
 """
@@ -21,7 +22,7 @@ OUT = HERE / "out"
 
 sys.path.insert(0, str(ROOT))  # the folder that holds audio/ and common/
 from audio import measure, process, provenance  # noqa: E402
-from common import report  # noqa: E402
+from common import licences, report  # noqa: E402
 
 finish = functools.partial(report.finish, out=OUT)  # default report: audio/out/<command>/report.json
 
@@ -64,7 +65,8 @@ def import_command(args):
     """Copy an owner-made or generated file into --dest with provenance; never calls a generation API."""
     details = {"tool": args.tool, "model": args.model, "prompt": args.prompt, "voice_id": args.voice_id,
                "characters": args.characters, "credits": args.credits, "issue": args.issue}
-    issues, result = provenance.import_audio(args.file, args.source, args.licence, args.dest, args.registry, details)
+    issues, result = provenance.import_audio(args.file, args.source, args.licence, args.dest, args.registry, details,
+                                             route=args.route)
     return finish("import", issues, result or {"input": args.file}, args.report)
 
 
@@ -99,12 +101,15 @@ def main(argv=None):
     imp.add_argument("--characters", type=int, help="ElevenLabs characters spent; adds one usage ledger line")
     imp.add_argument("--credits", type=int)
     imp.add_argument("--issue")
+    imp.add_argument("--route", help="the common/licences.json route, e.g. elevenlabs/api/creator (default: the "
+                     "project's licence_routes entry for --source)")
     imp.set_defaults(run=import_command)
     pro = sub.add_parser("provenance", help="every audio file has a <name>.provenance.json record")
     pro.add_argument("folder", nargs="?", default="audio")
     pro.set_defaults(run=provenance_command)
     for command in (make, check, imp, pro):
         command.add_argument("--report", help="where to write the full report")
+    licences.add_parser(sub, finish)
     args = parser.parse_args(argv)
     return args.run(args)
 

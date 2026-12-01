@@ -2,6 +2,10 @@
 
 One entry per tag `audio-vX.Y.Z`, newest first. `audio.__version__` equals the newest entry; `scripts/release.sh` checks it. Tags are never moved, so a fix to an earlier tag ships in the next one.
 
+## Unreleased
+
+- `import --route` and the commercial licence check from `common/licences.json` before any copy; `licence` command; records keep `licence_check`, and `provenance` FAILs a stored route that is not allowed for a commercial project (AIT-031).
+
 ## 0.1.1 - 2026-12-01
 
 - README "Pin a tag": extract all of `asset/`, not only `asset/source.py`, which imports other `asset/` modules; the old step gave an ImportError (AIT-043).
