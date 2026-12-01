@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import unittest
 from math import cos, radians, sin
 from pathlib import Path
@@ -8,6 +9,7 @@ from mathutils import Vector
 from asset import anim, reset_scene, rig, validate
 
 SCRIPT = Path(__file__).resolve().parents[1] / "examples" / "rigs.py"
+MESHY_BONES = Path(__file__).resolve().parent / "fixtures" / "providers" / "meshy" / "meshyrig_bones.json"
 spec = importlib.util.spec_from_file_location("rigs_example", SCRIPT)
 example = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(example)
@@ -108,3 +110,33 @@ class Retarget(unittest.TestCase):
         with self.assertRaises(ValueError):
             anim.retarget(self.source, self.target, {"Hips": "Hips", "Spine": "Hips"})
         self.assertEqual(len(anim.clips(self.target)), before)
+
+
+class MeshyRig(unittest.TestCase):
+    """A skeleton with the recorded Meshy auto-rig names and parents (no provider file is shipped)."""
+
+    def test_meshy_rig_clip_retargets_onto_the_humanoid_and_passes_the_animation_checks(self):
+        reset_scene()
+        recorded = json.loads(MESHY_BONES.read_text(encoding="utf-8"))
+        self.assertEqual(recorded["count"], len(recorded["bones"]))
+        to_contract = {b["meshy"]: b["name"] for b in validate.rig_contract("humanoid")["bones"]}
+        self.assertEqual(sorted(to_contract), sorted(b["name"] for b in recorded["bones"]))  # every bone mapped
+        shape = {b["name"]: b for b in example.humanoid_bones()}
+        source = rig.armature("MeshySource", [{**shape[to_contract[b["name"]]], "name": b["name"],
+                                                "parent": b["parent"]} for b in recorded["bones"]])
+        walk = example.walk(source)
+        bone_map = anim.contract_bone_map(source, "humanoid", "meshy")
+        self.assertEqual(len(bone_map), 24)
+        target = example.humanoid("Target")
+        result = anim.retarget(source, target, bone_map)
+        walk.name, result["clips"][0].name = "meshy walk", "walk"  # the contract checks the clip named walk
+        self.assertEqual((result["unmapped_source"], result["unmapped_target"]), ([], []))
+        self.assertEqual(tuple(result["clips"][0].frame_range), tuple(walk.frame_range))
+        report = validate.animation_report(target, "humanoid")
+        self.assertEqual(report["issues"], [])
+        self.assertLess(report["clips"]["walk"]["foot_slide_m"], 0.02)
+
+    def test_meshy_rig_map_needs_provider_names(self):
+        reset_scene()
+        with self.assertRaises(ValueError):
+            anim.contract_bone_map(example.humanoid(), "humanoid", "tripo")

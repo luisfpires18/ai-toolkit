@@ -5,7 +5,7 @@
     "toolkit": "contract names as listed; rig.armature() builds whatever names the script gives",
     "owner": "contract names as listed",
     "woo-rts": "contract names as listed (the standard skeleton itself)",
-    "meshy": "not mapped: the meshyrig bone list is unverified (asset/docs/animation-sources.md)"
+    "meshy": "per-bone \"meshy\": the default 24-bone meshyrig, verified from a Meshy-rigged FBX in woo-rts (asset/tests/fixtures/providers/meshy/meshyrig_bones.json); every bone has the contract name"
   },
   "roll_tolerance": 0.001,
   "bones": [
@@ -14,42 +14,48 @@
       "parent": null,
       "roll": 0.0,
       "unity": "Hips",
-      "godot": "Hips"
+      "godot": "Hips",
+      "meshy": "Hips"
     },
     {
       "name": "Spine02",
       "parent": "Hips",
       "roll": 0.0,
       "unity": "Spine",
-      "godot": "Spine"
+      "godot": "Spine",
+      "meshy": "Spine02"
     },
     {
       "name": "Spine01",
       "parent": "Spine02",
       "roll": 0.0,
       "unity": "Chest",
-      "godot": "Chest"
+      "godot": "Chest",
+      "meshy": "Spine01"
     },
     {
       "name": "Spine",
       "parent": "Spine01",
       "roll": 0.0,
       "unity": "UpperChest",
-      "godot": "UpperChest"
+      "godot": "UpperChest",
+      "meshy": "Spine"
     },
     {
       "name": "neck",
       "parent": "Spine",
       "roll": 0.0,
       "unity": "Neck",
-      "godot": "Neck"
+      "godot": "Neck",
+      "meshy": "neck"
     },
     {
       "name": "Head",
       "parent": "neck",
       "roll": 0.0,
       "unity": "Head",
-      "godot": "Head"
+      "godot": "Head",
+      "meshy": "Head"
     },
     {
       "name": "head_end",
@@ -57,6 +63,7 @@
       "roll": 0.0,
       "unity": "unmapped",
       "godot": "unmapped",
+      "meshy": "head_end",
       "why_unmapped": "a leaf of Head kept so every standard rig matches the woo-rts hierarchy; neither humanoid profile has a slot for it"
     },
     {
@@ -65,6 +72,7 @@
       "roll": 0.0,
       "unity": "unmapped",
       "godot": "unmapped",
+      "meshy": "headfront",
       "why_unmapped": "a leaf of Head kept so every standard rig matches the woo-rts hierarchy; neither humanoid profile has a slot for it"
     },
     {
@@ -72,112 +80,128 @@
       "parent": "Spine",
       "roll": 0.0,
       "unity": "LeftShoulder",
-      "godot": "LeftShoulder"
+      "godot": "LeftShoulder",
+      "meshy": "LeftShoulder"
     },
     {
       "name": "LeftArm",
       "parent": "LeftShoulder",
       "roll": 0.0,
       "unity": "LeftUpperArm",
-      "godot": "LeftUpperArm"
+      "godot": "LeftUpperArm",
+      "meshy": "LeftArm"
     },
     {
       "name": "LeftForeArm",
       "parent": "LeftArm",
       "roll": 0.0,
       "unity": "LeftLowerArm",
-      "godot": "LeftLowerArm"
+      "godot": "LeftLowerArm",
+      "meshy": "LeftForeArm"
     },
     {
       "name": "LeftHand",
       "parent": "LeftForeArm",
       "roll": 0.0,
       "unity": "LeftHand",
-      "godot": "LeftHand"
+      "godot": "LeftHand",
+      "meshy": "LeftHand"
     },
     {
       "name": "LeftUpLeg",
       "parent": "Hips",
       "roll": 0.0,
       "unity": "LeftUpperLeg",
-      "godot": "LeftUpperLeg"
+      "godot": "LeftUpperLeg",
+      "meshy": "LeftUpLeg"
     },
     {
       "name": "LeftLeg",
       "parent": "LeftUpLeg",
       "roll": 0.0,
       "unity": "LeftLowerLeg",
-      "godot": "LeftLowerLeg"
+      "godot": "LeftLowerLeg",
+      "meshy": "LeftLeg"
     },
     {
       "name": "LeftFoot",
       "parent": "LeftLeg",
       "roll": 0.0,
       "unity": "LeftFoot",
-      "godot": "LeftFoot"
+      "godot": "LeftFoot",
+      "meshy": "LeftFoot"
     },
     {
       "name": "LeftToeBase",
       "parent": "LeftFoot",
       "roll": 0.0,
       "unity": "LeftToes",
-      "godot": "LeftToes"
+      "godot": "LeftToes",
+      "meshy": "LeftToeBase"
     },
     {
       "name": "RightShoulder",
       "parent": "Spine",
       "roll": 0.0,
       "unity": "RightShoulder",
-      "godot": "RightShoulder"
+      "godot": "RightShoulder",
+      "meshy": "RightShoulder"
     },
     {
       "name": "RightArm",
       "parent": "RightShoulder",
       "roll": 0.0,
       "unity": "RightUpperArm",
-      "godot": "RightUpperArm"
+      "godot": "RightUpperArm",
+      "meshy": "RightArm"
     },
     {
       "name": "RightForeArm",
       "parent": "RightArm",
       "roll": 0.0,
       "unity": "RightLowerArm",
-      "godot": "RightLowerArm"
+      "godot": "RightLowerArm",
+      "meshy": "RightForeArm"
     },
     {
       "name": "RightHand",
       "parent": "RightForeArm",
       "roll": 0.0,
       "unity": "RightHand",
-      "godot": "RightHand"
+      "godot": "RightHand",
+      "meshy": "RightHand"
     },
     {
       "name": "RightUpLeg",
       "parent": "Hips",
       "roll": 0.0,
       "unity": "RightUpperLeg",
-      "godot": "RightUpperLeg"
+      "godot": "RightUpperLeg",
+      "meshy": "RightUpLeg"
     },
     {
       "name": "RightLeg",
       "parent": "RightUpLeg",
       "roll": 0.0,
       "unity": "RightLowerLeg",
-      "godot": "RightLowerLeg"
+      "godot": "RightLowerLeg",
+      "meshy": "RightLeg"
     },
     {
       "name": "RightFoot",
       "parent": "RightLeg",
       "roll": 0.0,
       "unity": "RightFoot",
-      "godot": "RightFoot"
+      "godot": "RightFoot",
+      "meshy": "RightFoot"
     },
     {
       "name": "RightToeBase",
       "parent": "RightFoot",
       "roll": 0.0,
       "unity": "RightToes",
-      "godot": "RightToes"
+      "godot": "RightToes",
+      "meshy": "RightToeBase"
     }
   ]
 }
