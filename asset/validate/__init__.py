@@ -39,3 +39,4 @@ from .reports import (
 from .gltf import _read_glb, _accessor, _triangles_per_material, gltf_issues, _gltf_issues
 from .engines import UNREAL_BAD_CHARACTERS, GODOT_HINTS, unreal_issues, godot_issues
 from .animation import ANIMATION_CONTRACTS, animation_contract, animation_report
+from .fused import PLANES, fused_surfaces, fused_surface_issues
