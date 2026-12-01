@@ -15,6 +15,8 @@ import numpy as np
 
 from asset import export, materials, palette, produce, reference, reset_scene
 from asset.providers import meshy, tripo
+
+REAL_BALANCE = meshy.Meshy.balance  # setUp mocks it; keyless tests need the real one
 from test_autorig import figure
 
 
@@ -127,6 +129,16 @@ class Produce(unittest.TestCase):
         with mock.patch.dict(os.environ, self.env):
             self.assertEqual(cli.main(["produce", str(self.job("wait_cli", provider="meshy"))]), 0)
         self.assertTrue((self.dir / "wait_cli" / "plan.json").is_file())
+
+    def test_produce_meshy_waits_without_a_key(self):
+        with mock.patch.object(meshy.Meshy, "balance", REAL_BALANCE):  # the real one: None without a key
+            report = produce.produce(self.job("wait_nokey", provider="meshy"),
+                                     {"AI_TOOLKITS_STATE": self.env["AI_TOOLKITS_STATE"]})
+        self.assertEqual((report["status"], report["issues"]), ("WAIT", []))
+        plan = json.loads((self.dir / "wait_nokey" / "plan.json").read_text())
+        self.assertEqual(plan["mcp"]["tool"], "meshy_image_to_3d")
+        self.assertIsNone(plan["rest"])
+        self.assertEqual(set(plan["billing"]), {"mcp", "rest"})
 
     def test_produce_refuses_a_changed_reference_and_no_provider(self):
         report = produce.produce(self.job("noprov"), {})

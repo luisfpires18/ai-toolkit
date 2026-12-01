@@ -11,6 +11,7 @@ Milestone M2, provider-independent 3D asset production (AIT-016 to AIT-030).
 - `cli.py reference record`: the LorEvolve reference image as `reference.json`, and the pose gate for rigged classes (AIT-018).
 - `cli.py profile`: generation profiles per provider and asset class in `asset/profiles/` (AIT-019).
 - Meshy and Tripo adapters plan image-to-3D and native operations (rig, animate, remesh, segment...) from a profile as an MCP call and a REST request, and record finished results with `provenance.json` (AIT-020, AIT-021).
+- Meshy plans the MCP route without `MESHY_API_KEY` (`rest` None, `balance` None) and names the billed account per route in `billing`, as Tripo does; REST `submit` still needs the key.
 - `repair.py`: shared geometry repairs and component separation (AIT-022).
 - `cli.py correct`: provider correction recipes as data in `asset/recipes/` (AIT-023).
 - `cli.py palette`: palette distance to the reference and masked albedo correction (AIT-024).
