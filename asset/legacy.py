@@ -79,10 +79,12 @@ def validate(original, finish, args):
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return original(args)  # today's message for a missing or broken file
-    entry = find(listed, [data.get("asset_id"), path.parent.name, path.stem] if isinstance(data, dict) else [], path)
+    from asset import manifest, validate as checks  # imports bpy: validate runs under scripts/blender.sh
+    if not isinstance(data, dict) or data.get("schema") not in (None, manifest.SCHEMA):
+        return original(args)  # a schema this toolkit does not know is no legacy format: today's error
+    entry = find(listed, [data.get("asset_id"), path.parent.name, path.stem], path)
     if entry is None:
         return original(args)
-    from asset import manifest, validate as checks  # imports bpy: validate runs under scripts/blender.sh
     try:
         contract = checks.load_contract(args.contract, args.override) if args.contract else None
     except ValueError as error:

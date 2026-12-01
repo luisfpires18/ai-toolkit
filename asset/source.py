@@ -175,7 +175,7 @@ def provenance_issues(registry, folders, legacy=None, notes=None):
     table = {r["Name"].lower(): r for r in rows(registry)}
     globs, home = [r for r in table.values() if GLOB.search(r["Name"])], Path(registry).resolve().parent
     notes = [] if notes is None else notes
-    issues, unproven = [], set()
+    issues, unproven, excused = [], set(), set()
     for folder in map(Path, folders):
         if not folder.is_dir():
             issues.append(f"no such folder: {folder}")
@@ -194,12 +194,13 @@ def provenance_issues(registry, folders, legacy=None, notes=None):
                 issues.append(f"no assets.md row: {path.as_posix()}")
             elif row["Source"].lower() in BLANK or row["Licence"].lower() in BLANK:
                 issues.append(f"row {row['Name']} lacks a source or licence: {path.as_posix()}")
-            elif row["Source"].lower().startswith(PAID_SOURCES) and row["Name"] not in unproven and not any(
+            elif row["Source"].lower().startswith(PAID_SOURCES) and not any(
                     (d / prov.NAME).exists() for d in (path.parent, folder / row["Name"])):
-                unproven.add(row["Name"])  # one line per row, not per file
-                entry = legacy_module.find(legacy, [row["Name"], *keys], path) if legacy else None
-                if entry:
+                entry = legacy_module.find(legacy, [row["Name"], *keys], path) if legacy else None  # per file
+                if entry and entry["name"] not in excused:
+                    excused.add(entry["name"])  # one line per listed asset
                     notes.append(legacy_module.note(entry, [prov.NAME]) + f": {path.as_posix()}")
-                else:
+                elif not entry and row["Name"] not in unproven:
+                    unproven.add(row["Name"])  # one line per row, not per file
                     issues.append(f"{row['Source']} row {row['Name']} has no {prov.NAME}: {path.as_posix()}")
     return issues

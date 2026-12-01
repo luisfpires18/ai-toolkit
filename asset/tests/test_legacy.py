@@ -118,6 +118,26 @@ class LegacyTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(out.splitlines()[-1], "PASS")
 
+    def test_a_listed_file_exempts_only_itself_in_a_paid_glob_row(self):
+        for name in ("Assets/Gen/a.fbx", "Assets/Gen/b.fbx"):
+            self.write(name, "x")
+        registry = self.write("assets.md", "| Name | Source | Processing | Licence | Issue |\n|---|---|---|---|---|\n"
+                              "| Generated (`glob:Assets/Gen/`) | MeshyAI | None | Meshy terms | - |\n")
+        listed = self.write("only_a.json", {"assets": {"Assets/Gen/a.fbx": {"source": "Meshy", "reason": "old"}}})
+        notes = []
+        issues = src.provenance_issues(registry, [self.dir / "Assets"], legacy.load(listed), notes)
+        self.assertEqual(len(notes), 1, notes)
+        self.assertEqual(len(issues), 1, issues)
+        self.assertIn("has no provenance.json", issues[0])
+        self.assertIn("b.fbx", issues[0])
+
+    def test_an_unknown_schema_on_the_list_keeps_the_schema_error(self):
+        future = self.write("Assets/Models/manifest.json", {"schema": 2, "pillar": {"triangles": 10}})
+        code, out, report = self.cli("validate", future, "--legacy", self.list)
+        self.assertEqual(code, 1)
+        self.assertIn("is schema 2, this toolkit writes 1", out)
+        self.assertNotIn("legacy", report)
+
     def test_glob_needs_the_marker(self):
         row = {"Name": "Sound effects (`Assets/Audio/sfx/`)"}  # a path in backticks without glob: is just a label
         self.assertFalse(src.covers(row, "assets/audio/sfx/hit.ogg"))
