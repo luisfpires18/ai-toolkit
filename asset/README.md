@@ -2,7 +2,7 @@
 
 Shared Blender Python for building game assets in the Weapons of Order repositories: mesh construction, materials, studio renders, FBX export and technical validation. It runs in Blender's own Python (`bpy`) and needs no Blender MCP, no Claude, no network (except `cli.py source`), no pip packages and no add-ons beyond the FBX add-on that ships enabled with Blender.
 
-**Tested with Blender 5.2.3 LTS** (Windows 11 locally; Linux in CI, `.github/workflows/asset-toolkit.yml`). The version is `TESTED_BLENDER` in `__init__.py`; importing the toolkit under another minor version prints a warning. Toolkit version: `__version__` (0.8.1); what changed in each tag is in [CHANGELOG.md](CHANGELOG.md).
+**Tested with Blender 5.2.3 LTS** (Windows 11 locally; Linux in CI, `.github/workflows/asset-toolkit.yml`). The version is `TESTED_BLENDER` in `__init__.py`; importing the toolkit under another minor version prints a warning. Toolkit version: `__version__` (0.10.0); what changed in each tag is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Modules
 
@@ -123,6 +123,22 @@ Every Meshy or Tripo model gets `assets/<name>/provenance.json` (provider, model
 
 Rows of a sheet are angles (row 0 faces front, -Y, then counter-clockwise from above); columns are frames. Every clip of one model shares one framing, so the sprite never jumps between sheets.
 
+## Produce one asset
+
+`produce` runs one job through the whole pipeline for the owner's provider (Meshy or Tripo; the job's `provider`, else `ASSET_PROVIDER`, else `.ai/PROJECT.md`) and never switches provider:
+
+```bash
+bash scripts/blender.sh asset/cli.py produce assets/Warden/job.json
+```
+
+```json
+{"name": "Warden", "class": "character", "reference": "reference.json", "provider": "meshy",
+ "overrides": {"contract": "character_budget.json"},
+ "input": {"file": "warden.glb", "task_id": "<task id>", "model": "meshy-t2.5"}}
+```
+
+Without `input` the run stops after the plan: `plan.json` holds the adapter's MCP call (and REST request) with its cost, the line is `WAIT: ...` and the exit code 0. The agent makes that call, downloads the model, adds it as `input` and runs `produce` again. Stages: reference, plan, record, correct, normalize, uv_bake, palette, lod, rig, animation, export, contract, evidence; only plan, record and correct depend on the provider. Evidence goes under `out` (default `<job dir>/<name>`): `report.json`, `metrics.json` (deterministic: a re-run on the same input writes the same bytes), `source/` with `provenance.json`, `textures/`, `export/` (the contract engine's FBX or GLB and its manifest) and `renders/` (front, side, back, three-quarter). Job schema and stage details: [API.md](API.md), section produce.
+
 ## Features and proof assets
 
 - [FEATURES.md](FEATURES.md): UVs, baking, carving, engraving, rigging, clips, LODs, budgets, glTF presets, engine smoke tests and the manifest.
@@ -180,7 +196,7 @@ Not verified for playback: Unreal (out of scope); Unity playing a clip or sampli
 | LOD chains with deviation, normal, material and UV checks; chosen triangulation and sliver checks; batching by material; triangle, draw-call and estimated texture-memory budgets | Material atlases (measured, not worth it here), impostors, engine LOD switching |
 | Skeletons from plain values with chains, mirroring and bone collections; binding with automatic or scripted weights; bone, skin and clip checks; keyed clips on NLA tracks; a rig FBX checked by reimporting it and comparing the deformed mesh frame by frame | Humanoid avatars, retargeting, IK, shape keys, root motion; an engine import of the rig (Phase 6) |
 | Boolean carving and edge finishing; recessed engraving and embossing, as a band or a panel; grooves along a path, square or with sloped walls for a normal map; repeating and mirroring; shells, interior faces, n-gons and self-intersection, opt-in per asset in `asset_report`; an engraving's width against the texel density | Sculpting, remeshing for detail, texture-space displacement; sloped walls for `engrave` |
-| CLI: `validate`, `engine smoke`, `source`, `provenance`, `sprite`, `sprite-check` | CLI: `polish3d` |
+| CLI: `validate`, `engine smoke`, `source`, `provenance`, `sprite`, `sprite-check`, `produce` (one asset job through every stage, see below) | CLI: `polish3d` |
 
 The plans this was built to are [PLAN-v0.2.md](PLAN-v0.2.md) and [PLAN-v0.3.md](PLAN-v0.3.md), each approved by the owner on 2026-11-13, and [PLAN-v0.4.md](PLAN-v0.4.md), [PLAN-v0.5.md](PLAN-v0.5.md) and [PLAN-v0.6.md](PLAN-v0.6.md), approved by the owner's direction of 2026-11-14 with Codex ACCEPTED under the milestone-run rule.
 
