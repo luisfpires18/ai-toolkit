@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from audio import loop
+
 PROFILES = Path(__file__).resolve().parent / "profiles.json"
 AUDIO = {".wav", ".ogg", ".mp3", ".flac", ".opus", ".m4a", ".aif", ".aiff"}
 MIN_MEASURE = 3.0  # seconds; shorter clips are measured looped, since integrated loudness needs 400 ms gating blocks
@@ -75,8 +77,9 @@ def loudness(path, threshold_db=-60, facts=None):
             "trailing_silence": round(max(trailing, 0.0), 3)}
 
 
-def check(path, profile):
-    """Issues of one file against a profile, each starting with the check's name, and the measured facts."""
+def check(path, profile, length=None):
+    """Issues of one file against a profile, each starting with the check's name, and the measured facts.
+    A profile with a `loop` block also gets the seam checks, and the loop length check when `length` (s) is given."""
     try:
         facts = probe(path)
         facts.update(loudness(path, profile["silence_threshold_db"], facts))
@@ -102,6 +105,11 @@ def check(path, profile):
     for side in ("leading", "trailing"):
         if facts[f"{side}_silence"] > profile[f"max_{side}_silence"]:
             issues.append(f"{side}_silence: {facts[f'{side}_silence']} s, limit {profile[f'max_{side}_silence']} s")
+    if "loop" in profile:
+        try:
+            issues += loop.check(path, profile["loop"], facts, length)
+        except (RuntimeError, ValueError) as error:
+            issues.append(f"seam: {error}")
     return [f"{path}: {issue}" for issue in issues], facts
 
 

@@ -2,6 +2,11 @@
 
 One entry per tag `audio-vX.Y.Z`, newest first. `audio.__version__` equals the newest entry; `scripts/release.sh` checks it. Tags are never moved, so a fix to an earlier tag ships in the next one.
 
+## Unreleased
+
+- `music_loop` profile: `process --length S` or `--bpm B --bars N` cuts a seamless loop with a 50 ms equal-power crossfade (or a zero-crossing seam) before loudness normalization, and writes `LOOPSTART`/`LOOPLENGTH` tags (AIT-036).
+- `validate` with a loop profile checks the seam (`seam_step`, `seam_rms`, `seam_spectral`) and, with a length, `loop_length`; thresholds live in the profile's `loop` block (AIT-036). Other profiles are unchanged.
+
 ## 0.1.1 - 2026-12-01
 
 - README "Pin a tag": extract all of `asset/`, not only `asset/source.py`, which imports other `asset/` modules; the old step gave an ImportError (AIT-043).
