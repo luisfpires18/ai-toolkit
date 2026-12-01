@@ -4,5 +4,8 @@
   "texture_sizes": [256, 512, 1024, 2048],
   "min_lods": 1,
   "rig_required": false,
-  "engine": "unity"
+  "engine": "unity",
+  "lod_max_deviation": 0.005,
+  "lod_max_normal_angle": 20,
+  "lod_thin": 0.005
 }
