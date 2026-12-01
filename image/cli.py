@@ -5,6 +5,7 @@ the full report to disk (default image/out/<command>/report.json, or --report FI
   python image/cli.py check <file> [--size WxH] [--pot] [--alpha] [--mode RGBA] [--max-bytes N] [--frame WxH]
   python image/cli.py fit <file> --size WxH --out D [--filter lanczos|nearest] [--trim] [--pad [--pivot P]]
   python image/cli.py sheet-check <sheet.png> --frame WxH [--grid CxR]
+  python image/cli.py licence <provider> [--route R] [--project D]   (may this route be used in this project)
 
 Agents call this contract and read API.md; they do not read the modules.
 """
@@ -18,7 +19,7 @@ ROOT = HERE.parent
 OUT = HERE / "out"
 
 sys.path.insert(0, str(ROOT))  # the folder that holds image/ and common/
-from common import report  # noqa: E402
+from common import licences, report  # noqa: E402
 from image import ops  # noqa: E402
 
 finish = functools.partial(report.finish, out=OUT)  # default report: image/out/<command>/report.json
@@ -92,6 +93,7 @@ def main(argv=None):
     sheet.set_defaults(run=sheet_check_command)
     for command in (check, fit, sheet):
         command.add_argument("--report", help="where to write the full report")
+    licences.add_parser(sub, finish)
     args = parser.parse_args(argv)
     return args.run(args)
 

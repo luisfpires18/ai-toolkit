@@ -19,6 +19,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - `atlas <sheets...> --engine godot|rpgmaker|unity --out D [--angles 8] [--frame WxH] [--res res://] [--report F]` -> PASS | FAIL: packs `sprite` sheets (checked first) into the engine files, see ## atlas; run through `scripts/blender.sh`
 - `sprite-check <sheet.png> --frame WxH [--grid CxR] [--report F]` -> PASS | FAIL: frame size, grid, transparency, empty or clipped frames; run through `scripts/blender.sh`
 - `animation-check <model.glb|.fbx|.blend> --type humanoid|quadruped [--out D] [--report F]` -> PASS | FAIL: the model's clips against `contracts/animations/<type>.json` (missing required clips, loop seam, root motion, foot slide with the distance); report has per-clip metrics; writes one preview strip PNG per clip to `--out` (default `asset/out/animation-check/<model>_<clip>.png`); run through `scripts/blender.sh`
+- `licence <provider> [--route R] [--project D=.] [--report F]` -> PASS | FAIL: licence: ...: may this route be used for the project found from D (see `common/licences.py`).
 
 ## asset (package)
 - reset_scene(force=) -> scene: factory settings, metric units; refuses in an interactive Blender
@@ -199,6 +200,10 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - PROVIDER_STAGES = plan, record, correct: the only stages a provider switch changes. A FAIL in reference, plan, record or correct stops the run; later failures are collected and the run goes on
 - Evidence layout under `<out>`: `report.json`, `metrics.json` (rounded deterministic numbers only: mesh triangles, vertices, dimensions, bounds, fingerprint; LOD rows; rig; palette; texture size; a re-run on the same input writes the same bytes), `source/` (model + provenance.json), `textures/`, `export/<name>.fbx|.glb` + `<name>.json` manifest (+ albedo), `renders/<name>_front|side|back|three_quarter.png`; `plan.json` on WAIT
 - Not here: provider calls (the agent makes the MCP call from plan.json), animation clips (animate or retarget first), engine smoke (`cli.py engine smoke`)
+
+## licence (`licence.py`, stdlib; cli.py hook for `common/licences.py`)
+- `source` and `produce` call `licences.check(provider, start)` first (start: the current folder; produce: the job file's folder); `source --record` checks `--provider`, else the `--record` source name, before the row is written.
+- `provenance` FAILs on a `provenance.json` whose `licence_check.route` is not allowed for a commercial project; records without `licence_check` pass as before. `provenance.write(..., licence_check=None)` keeps the key only when given.
 
 ## legacy (`legacy.py`, stdlib; a game's list of assets made before asset 0.9.0)
 - File (the game's, e.g. `Art/toolkit/legacy.json`; never written by the toolkit): `{"assets": {"<key>": {"source": "<where it came from>", "reason": "<why it is legacy>"}}}`, exactly those two non-empty strings per entry. A key without `/` names an asset (an assets.md row Name, a file name before its first dot, a folder name, a manifest `asset_id`); a key with `/` is a path suffix (`Assets/Models/manifest.json`); keys ignore case. Only listed assets are exempt

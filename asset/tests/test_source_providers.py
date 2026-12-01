@@ -13,7 +13,7 @@ from unittest import mock
 from asset import source as src
 from asset import providers
 from asset.providers import base
-from common import usage
+from common import licences, usage
 from test_source import Net  # the tests folder is the discovery top level
 
 
@@ -146,7 +146,7 @@ class SourceProviderTest(unittest.TestCase):
         self.assertEqual(rock.read_text(encoding="utf-8"), '{"provider": "meshy"}\n')
         data = json.loads((self.dir / "assets/Orc/provenance.json").read_text())
         self.assertEqual(list(data), ["provider", "model_version", "task_id", "prompt", "estimated_cost", "actual_cost",
-                                      "unit", "licence", "date", "toolkit", "file", "sha256"])
+                                      "unit", "licence", "date", "toolkit", "file", "sha256", "licence_check"])
         self.assertEqual((data["model_version"], data["estimated_cost"], data["actual_cost"]),
                          ("default (text_to_model)", 1, 2))
 
@@ -156,6 +156,96 @@ class SourceProviderTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(src.rows(self.registry)[0]["Licence"], "CC0")
         self.assertFalse((self.dir / "assets/Bush/provenance.json").exists())
+
+
+def approve(folder, *routes):
+    """A patch of common/licences.json with owner_approved on routes (the owner's step), in a copy under folder."""
+    table = json.loads(licences.PATH.read_text(encoding="utf-8"))
+    for route in routes:
+        table["routes"][route]["owner_approved"] = "2026-12-01"
+    path = Path(folder) / "licences.json"
+    path.write_text(json.dumps(table), encoding="utf-8")
+    return mock.patch.object(licences, "PATH", path)
+
+
+class LicenceTest(unittest.TestCase):
+    """A commercial game: .ai/PROJECT.md in the temp repository root, where cli() runs."""
+    setUp, cli = SourceProviderTest.setUp, SourceProviderTest.cli
+
+    def game(self, routes=""):
+        (self.dir / ".ai").mkdir(exist_ok=True)
+        (self.dir / ".ai" / "PROJECT.md").write_text(f"- **commercial:** `true`\n{routes}", encoding="utf-8")
+
+    def test_source_refuses_a_provider_without_a_route_before_any_request(self):
+        self.game()
+        net = Net()
+        with mock.patch.object(base, "http", net.http), mock.patch.object(base, "fetch", net.fetch):
+            issues, report = src.source("Tree_Oak", self.dir / "assets", self.registry, env={"MESHY_API_KEY": "k"},
+                                        yes=True, provider="meshy", start=self.dir)
+        self.assertTrue(issues[0].startswith("licence: no licence route for meshy"), issues)
+        self.assertEqual((net.calls, self.requests), ([], []))
+        self.assertFalse(self.registry.exists() or (self.dir / "assets").exists())
+
+    def test_source_cli_prints_the_licence_fail_line(self):
+        self.game("licence_routes: tripo/api/free\n")
+        code, out = self.cli("Tree_Oak", "--provider", "tripo", "--yes")
+        self.assertEqual(code, 1)
+        self.assertTrue(out.startswith("FAIL: licence: route tripo/api/free is unknown for commercial use"), out)
+        self.assertEqual(self.requests, [])
+
+    def test_source_record_refuses_before_the_row(self):
+        self.game("licence_routes: meshy/free\n")
+        code, out = self.cli("Orc", "--record", "Meshy", "--licence", "Meshy terms", "--provider", "meshy")
+        self.assertEqual(code, 1)
+        self.assertIn("licence: route meshy/free is unknown", out)
+        self.assertFalse(self.registry.exists() or (self.dir / "assets").exists())
+
+    def test_source_allowed_route_passes_and_stores_the_verdict(self):
+        self.game("licence_routes: tripo/api/pro\n")
+        entry = usage.log_call("tripo", 1, 1)
+        usage.settle(entry, 2, "X")
+        with approve(self.dir, "tripo/api/pro", "polyhaven"):
+            code, out = self.cli("Orc", "--record", "Tripo AI", "--licence", "Tripo terms", "--provider", "tripo",
+                                 "--task-id", "X")
+            self.assertEqual((code, out.strip()), (0, "PASS"))
+        stored = json.loads((self.dir / "assets/Orc/provenance.json").read_text())["licence_check"]
+        self.assertEqual((stored["route"], stored["commercial"]), ("tripo/api/pro", "allowed"))
+        net = Net()
+        with mock.patch.object(base, "http", net.http), mock.patch.object(base, "fetch", net.fetch), \
+                approve(self.dir, "polyhaven"):
+            issues, _ = src.source("Tree_Oak", self.dir / "assets", self.registry, provider="polyhaven",
+                                   start=self.dir)  # the provider's only route: no licence_routes entry needed
+        self.assertEqual(issues, [])
+
+    def test_provenance_keeps_m1_records_and_fails_a_stored_unlicensed_route(self):
+        self.game()
+        self.registry.write_text("| Name | Source | Processing | Licence | Issue |\n|---|---|---|---|---|\n"
+                                 "| Rock | MeshyAI | - | Meshy terms | #3 |\n", encoding="utf-8")
+        rock = self.dir / "assets" / "Rock"
+        rock.mkdir(parents=True)
+        (rock / "rock.glb").write_bytes(b"glb")
+        (rock / "provenance.json").write_text('{"provider": "meshy"}\n', encoding="utf-8")  # M1: no licence_check
+        argv = ["provenance", str(self.dir / "assets"), "--registry", str(self.registry)]
+        code, out = self.run_cli(argv)
+        self.assertEqual((code, out.strip()), (0, "PASS"))
+        stored = {"provider": "meshy", "licence_check": {"route": "meshy/free"}}
+        (rock / "provenance.json").write_text(json.dumps(stored))
+        code, out = self.run_cli(argv)
+        self.assertEqual(code, 1)
+        self.assertIn("licence: route meshy/free is unknown", out)
+
+    def run_cli(self, argv):
+        spec = importlib.util.spec_from_file_location("asset_cli", Path(src.__file__).parent / "cli.py")
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        out, cwd = io.StringIO(), os.getcwd()
+        os.chdir(self.dir)
+        try:
+            with redirect_stdout(out):
+                code = cli.main([*argv, "--report", str(self.dir / "report.json")])
+        finally:
+            os.chdir(cwd)
+        return code, out.getvalue()
 
 
 if __name__ == "__main__":

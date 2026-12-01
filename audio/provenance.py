@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the folder that 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "asset"))  # source.py is stdlib only; asset/ imports bpy
 import source as registry_rows  # noqa: E402  (record() writes the assets.md row)
 from audio import measure, process  # noqa: E402
-from common import usage  # noqa: E402
+from common import licences, usage  # noqa: E402
 
 SUFFIX = ".provenance.json"
 
@@ -23,11 +23,15 @@ def record_path(path):
     return path.with_name(path.name + SUFFIX)
 
 
-def import_audio(file, source, licence, dest, registry, details, env=None):
-    """Copy file into dest, write its provenance record and its assets.md row. Returns (issues, result)."""
+def import_audio(file, source, licence, dest, registry, details, env=None, route=None):
+    """Copy file into dest, write its provenance record and its assets.md row. Returns (issues, result). In a
+    commercial project (.ai/PROJECT.md from dest upward) a route not allowed in common/licences.json copies nothing."""
     file, dest = Path(file), Path(dest)
     if licence.strip().lower() in registry_rows.BLANK or source.strip().lower() in registry_rows.BLANK:
         return ["refused: --source and --licence must name a real source and licence (not empty or unknown)"], {}
+    found, refused = licences.check(source, dest, route)
+    if refused:
+        return [refused], {"input": str(file), "licence_check": found}
     if not file.is_file():
         return [f"no such file: {file}"], {}
     target = dest / file.name
@@ -36,7 +40,8 @@ def import_audio(file, source, licence, dest, registry, details, env=None):
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy2(file, target)  # copy, never move: the original stays where it is
     entry = {"source": source, "licence": licence, "date": time.strftime("%Y-%m-%d"), "file": file.name,
-             "sha256": process.sha256(target), **{k: v for k, v in details.items() if v is not None}}
+             "sha256": process.sha256(target), "licence_check": licences.kept(found),
+             **{k: v for k, v in details.items() if v is not None}}
     record_path(target).write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
     registry_rows.record(registry, target.stem, source, licence)
     if source.lower() == "elevenlabs" and details.get("characters"):
@@ -48,14 +53,16 @@ def import_audio(file, source, licence, dest, registry, details, env=None):
 
 
 def check(folder):
-    """Issues for every audio file under folder that has no readable provenance record with a licence."""
-    issues = []
+    """Issues for every audio file under folder that has no readable provenance record with a licence, and for
+    records whose stored licence_check route is not allowed for a commercial project (older records: not re-checked)."""
+    issues, records = [], []
     for path in measure.audio_files(folder):
         try:
-            licence = json.loads(record_path(path).read_text(encoding="utf-8")).get("licence", "")
+            records.append((record_path(path), json.loads(record_path(path).read_text(encoding="utf-8"))))
+            licence = records[-1][1].get("licence", "")
         except (OSError, ValueError):
             issues.append(f"no provenance record: {path}")
             continue
         if str(licence).strip().lower() in registry_rows.BLANK:
             issues.append(f"provenance lacks a licence: {path}")
-    return issues
+    return issues + licences.record_issues(records, folder)

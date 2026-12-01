@@ -2,6 +2,10 @@
 
 One entry per tag `asset-vX.Y.Z`, newest first. `asset.__version__` equals the newest entry; `asset/tests/test_version.py` checks it. Tags are never moved, so a fix to an earlier tag ships in the next one.
 
+## Unreleased
+
+- Commercial licence check from `common/licences.json` before `source`, `source --record` and `produce`; `licence` command; `provenance.json` keeps `licence_check`, and `provenance` FAILs a stored route that is not allowed for a commercial project (AIT-031).
+
 ## 0.11.0 - 2026-12-01
 
 Legacy asset compatibility for games adopting the toolkit (AIT-042).

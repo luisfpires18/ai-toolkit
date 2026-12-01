@@ -1,0 +1,106 @@
+{
+ "routes": {
+  "elevenlabs/api/free": {
+   "commercial": "refused",
+   "source": "https://elevenlabs.io/terms-of-use",
+   "verified": "2026-12-01",
+   "note": "Terms 1(c)(i): free users may use the services for non-commercial purposes only; the terms cover website and API alike"
+  },
+  "elevenlabs/api/starter": {
+   "commercial": "allowed",
+   "source": "https://elevenlabs.io/pricing",
+   "verified": "2026-12-01",
+   "note": "Starter lists a commercial licence; terms 1(c)(ii) allow paid users commercial use. Beta services excluded"
+  },
+  "elevenlabs/api/creator": {
+   "commercial": "allowed",
+   "source": "https://elevenlabs.io/pricing",
+   "verified": "2026-12-01",
+   "note": "Everything in Starter, including the commercial licence. Beta services excluded"
+  },
+  "elevenlabs/api/pro": {
+   "commercial": "allowed",
+   "source": "https://elevenlabs.io/pricing",
+   "verified": "2026-12-01",
+   "note": "Everything in Starter, including the commercial licence. Beta services excluded"
+  },
+  "lyria/gemini-api": {
+   "commercial": "unknown",
+   "source": "https://aistudio.google.com/docs/terms",
+   "verified": "2026-12-01",
+   "note": "Google does not claim ownership of generated content; no explicit commercial-use grant for Lyria music. Owner decision"
+  },
+  "lyria/vertex-ai": {
+   "commercial": "unknown",
+   "source": "https://cloud.google.com/terms/service-terms",
+   "verified": "2026-12-01",
+   "note": "Generated output is customer data with no Google ownership claim; no explicit commercial grant for Lyria, indemnity list not confirmed. Owner decision"
+  },
+  "lyria/gemini-app": {
+   "commercial": "unknown",
+   "source": "https://policies.google.com/terms",
+   "verified": "2026-12-01",
+   "note": "Consumer Google terms: no ownership claim, nothing on commercial use of Gemini app music. Owner decision"
+  },
+  "flow-music": {
+   "commercial": "unknown",
+   "source": "https://blog.google/innovation-and-ai/models-and-research/google-labs/believe-flow-music-partnership/",
+   "verified": "2026-12-01",
+   "note": "Google Flow Music: Google does not claim ownership of generated content; nothing official on commercial use"
+  },
+  "openai/api": {
+   "commercial": "allowed",
+   "source": "https://openai.com/policies/business-terms/",
+   "verified": "2026-12-01",
+   "note": "Business terms 4.1: the customer owns all output; 2.2 allows building it into products offered to end users"
+  },
+  "openai/chatgpt-plus": {
+   "commercial": "unknown",
+   "source": "https://openai.com/policies/terms-of-use/",
+   "verified": "2026-12-01",
+   "note": "Consumer terms cover personal, non-commercial use and point commercial use to a separate business addendum"
+  },
+  "gemini/api": {
+   "commercial": "unknown",
+   "source": "https://aistudio.google.com/docs/terms",
+   "verified": "2026-12-01",
+   "note": "No ownership claim, business use contemplated, but no explicit commercial grant for image output"
+  },
+  "gemini/app": {
+   "commercial": "unknown",
+   "source": "https://policies.google.com/terms",
+   "verified": "2026-12-01",
+   "note": "Consumer Google terms: no ownership claim, nothing on commercial use of Gemini app images"
+  },
+  "meshy/free": {
+   "commercial": "unknown",
+   "source": "https://docs.meshy.ai/en/webapp/pricing",
+   "verified": "2026-12-01",
+   "note": "Free models are public CC BY 4.0 with attribution; Meshy's terms, help and pricing pages disagree on who owns them"
+  },
+  "meshy/pro": {
+   "commercial": "allowed",
+   "source": "https://docs.meshy.ai/en/webapp/pricing",
+   "verified": "2026-12-01",
+   "note": "Paid plans (Pro and higher) are private licence with commercial use; rights follow the plan a model was made on"
+  },
+  "tripo/api/free": {
+   "commercial": "unknown",
+   "source": "https://developers.tripo3d.ai/en/terms",
+   "verified": "2026-12-01",
+   "note": "Developer terms 5.2.1 keep free users' outputs with Tripo while 3.2 allows commercial use: contradictory"
+  },
+  "tripo/api/pro": {
+   "commercial": "allowed",
+   "source": "https://developers.tripo3d.ai/en/terms",
+   "verified": "2026-12-01",
+   "note": "Developer (API) terms 5.2.2: paid users have the rights to outputs, including revenue; 3.2 allows commercial use. Studio web terms not read"
+  },
+  "polyhaven": {
+   "commercial": "allowed",
+   "source": "https://polyhaven.com/license",
+   "verified": "2026-12-01",
+   "note": "All assets CC0: any purpose, no attribution"
+  }
+ }
+}

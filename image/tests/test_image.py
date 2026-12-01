@@ -8,10 +8,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder that holds image/ and common/
+from common import licences  # noqa: E402
 from image import cli  # noqa: E402
 
 
@@ -133,6 +135,31 @@ class ImageTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as stop, contextlib.redirect_stderr(io.StringIO()):
             cli.main(["fit", str(self.art), "--size", "big", "--out", str(self.dir / "out")])
         self.assertEqual(stop.exception.code, 2)
+
+
+class LicenceTest(unittest.TestCase):
+    """`licence` for a commercial game: common/licences.json decides; nothing is generated or copied."""
+
+    def setUp(self):
+        self.game = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.game, ignore_errors=True)
+        (self.game / ".git").mkdir()
+        (self.game / ".ai").mkdir()
+        (self.game / ".ai" / "PROJECT.md").write_text("commercial: true\nlicence_routes: openai/api, gemini/app\n")
+
+    def test_an_allowed_route_passes(self):
+        self.assertIn("not owner_approved", cli_run("licence", "openai", "--project", self.game)[1])
+        with mock.patch.object(licences, "PATH", self.game / "licences.json"):
+            table = json.loads(Path(licences.__file__).with_name("licences.json").read_text(encoding="utf-8"))
+            table["routes"]["openai/api"]["owner_approved"] = "2026-12-01"
+            licences.PATH.write_text(json.dumps(table), encoding="utf-8")
+            code, line, report = cli_run("licence", "openai", "--project", self.game)
+        self.assertEqual((code, line, report["route"], report["commercial"]), (0, "PASS", "openai/api", "allowed"))
+
+    def test_an_unknown_route_fails_with_a_licence_line(self):
+        code, line, _ = cli_run("licence", "gemini", "--project", self.game)
+        self.assertEqual(code, 1)
+        self.assertTrue(line.startswith("FAIL: licence: route gemini/app is unknown for commercial use"), line)
 
 
 if __name__ == "__main__":

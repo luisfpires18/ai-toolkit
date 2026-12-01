@@ -113,6 +113,20 @@ class Produce(unittest.TestCase):
         self.assertEqual(set(differ) - set(produce.PROVIDER_STAGES), set())
         self.assertEqual([s["name"] for s in rows["meshy"] if s["provider_specific"]], ["plan", "record", "correct"])
 
+    def test_produce_refuses_an_unlicensed_route_in_a_commercial_game_before_any_stage(self):
+        game = self.dir / "game"
+        (game / ".git").mkdir(parents=True, exist_ok=True)
+        (game / ".ai").mkdir(exist_ok=True)
+        (game / ".ai" / "PROJECT.md").write_text("commercial: true\nlicence_routes: meshy/free\n")
+        job = game / "job.json"
+        job.write_text(json.dumps({"name": "crate", "class": "prop", "reference": f"../{self.reference.name}",
+                                   "provider": "meshy", "out": "licence"}))
+        report = produce.produce(job, self.env)
+        self.assertEqual(report["status"], "FAIL")
+        self.assertTrue(report["issues"][0].startswith("licence: route meshy/free is unknown"), report["issues"])
+        self.assertEqual(report["stages"], [])
+        self.assertFalse((game / "licence" / "plan.json").exists())
+
     def test_produce_rerun_writes_identical_metrics(self):
         report, out = self.run_job("rerun", "meshy")
         self.assertEqual(report["status"], "PASS", report["issues"])
