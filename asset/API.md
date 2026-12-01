@@ -150,6 +150,15 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 - provenance(generator) -> dict: generator, toolkit version, commit
 - stamp(objects,info) -> None: write info as woo_<key> custom properties
 
+## repair (edits obj.data in place; each -> {repair, status "PASS"|"FAIL", faces_before, faces_after, ...}; deleting over max_deleted (MAX_DELETED 0.25) changes nothing and FAILs with reason)
+- split_overshared_edges(obj,max_deleted=) -> + interior_faces_deleted, edges_split: delete sealed faces, split other 3+ face edges per sheet
+- fill_open_edges(obj,max_len=) -> + open_edges_before, open_edges_after, holes_filled, holes_skipped: fan-cap holes up to max_len m
+- fix_shell_winding(obj) -> + shells, shells_fixed, faces_flipped: each shell consistent and outward
+- remove_ground_plate(obj,height=,max_deleted=,tolerance=) -> + cut_at, deleted_faces: cut below the plate top (auto) and cap
+- flatten_depth(obj,axis=,factor=) -> + axis, factor, depth_before, depth_after: scale the thinnest (or given) axis
+- components(obj,method="shells"|"segments",segments=) -> {method, parts: [obj], faces: [int], unassigned}: segments = face-index groups or mesh objects
+- fused_surfaces / fused_surface_issues: re-exported from validate
+
 ## manifest
 - build(asset_id,mesh,materials,textures=,renders=,provenance=,checks=,passed=,rig=,lods=,budget=,engines=) -> dict
 - texture_entry(path,kind,relative_to=) / engine_entry(files,kinds=) / lod_entry(lods,heights=) / rig_entry(arm) -> dict
@@ -158,6 +167,7 @@ One line per public name: `module.function(args) -> return: purpose`. Read this,
 
 ## validate (all `-> [issues]` unless noted)
 - asset_report(obj,bounds=,tolerance=,materials=,max_triangles=,closed=,shells=,interior_faces=,self_intersection=,max_ngon=) -> {check: [issues]}; passed(report) -> bool
+- fused_surface_issues(obj,contract=) / fused_surfaces(obj,contract=) -> [{shell, handles, allowed, axis, at, bridging_faces, faces}]: handles beyond contract["handles"] (default 0), narrowest bridge
 - mesh_issues(obj,closed=) / transform_issues(obj) / bounds_issues(obj,lo,hi,tolerance=) / shell_issues(obj,expected=)
 - interior_face_issues(obj) / ngon_issues(obj,max_sides=) / triangle_quality_issues(obj,min_angle=) / self_intersection_issues(obj,limit=,cells=)
 - budget_issues(obj,max_triangles) / material_issues(obj,required=) / pbr_issues(mat)
