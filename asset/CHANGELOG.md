@@ -2,6 +2,25 @@
 
 One entry per tag `asset-vX.Y.Z`, newest first. `asset.__version__` equals the newest entry; `asset/tests/test_version.py` checks it. Tags are never moved, so a fix to an earlier tag ships in the next one.
 
+## 0.10.0 - 2026-12-01
+
+Milestone M2, provider-independent 3D asset production (AIT-016 to AIT-030).
+
+- Provider adapters behind one interface (`providers/`): the owner picks Meshy or Tripo with `--provider`, `ASSET_PROVIDER` or `.ai/PROJECT.md`; no default and no fallback (AIT-016).
+- Per-operation prices in `common/prices.json`, credit reconciliation (`usage reconcile`) and euro economics per accepted asset (AIT-017).
+- `cli.py reference record`: the LorEvolve reference image as `reference.json`, and the pose gate for rigged classes (AIT-018).
+- `cli.py profile`: generation profiles per provider and asset class in `asset/profiles/` (AIT-019).
+- Meshy and Tripo adapters plan image-to-3D and native operations (rig, animate, remesh, segment...) from a profile as an MCP call and a REST request, and record finished results with `provenance.json` (AIT-020, AIT-021).
+- Meshy plans the MCP route without `MESHY_API_KEY` (`rest` None, `balance` None) and names the billed account per route in `billing`, as Tripo does; REST `submit` still needs the key.
+- `repair.py`: shared geometry repairs and component separation (AIT-022).
+- `cli.py correct`: provider correction recipes as data in `asset/recipes/` (AIT-023).
+- `cli.py palette`: palette distance to the reference and masked albedo correction (AIT-024).
+- `lod.adaptive_chain`: component-aware LODs held to the class contract's deviation and normal targets (AIT-025).
+- Free humanoid auto-rig: landmark bone placement on the contract skeleton (AIT-029) and skin weights with a fused-surface preflight and donor transfer (AIT-030).
+- Provider-native rigs: Meshy bone names map onto the humanoid contract (AIT-027).
+- `export.GLTF_SETTINGS` slides clips to time 0, so engines read a 1.0 s clip as 1.0 s, not 1.0417 s.
+- `cli.py produce <job.json>`: one asset through reference, plan or record, correction, normalize, UV/bake, palette, LOD, rig and animation checks, export, class contract and evidence (turntable renders, deterministic `metrics.json`, provenance, report) (AIT-028).
+
 ## 0.9.0 - 2026-11-30
 
 Milestone M1, shared asset production platform (AIT-001 to AIT-015).

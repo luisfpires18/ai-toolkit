@@ -11,6 +11,8 @@ from asset.providers import base, meshy
 from asset.providers.base import ProviderError
 from common import usage
 
+REAL_BALANCE = meshy.Meshy.balance  # setUp mocks it; keyless tests need the real one
+
 FIXTURES = Path(__file__).parent / "fixtures" / "providers" / "meshy"
 CLASSES = ("building", "character", "environment", "prop", "weapon")
 REFERENCE = {"entry": "warden", "image_id": "i1", "pose": "stance", "sha256": "0" * 64, "date": "2026-01-01"}
@@ -124,11 +126,27 @@ class MeshyTest(unittest.TestCase):
         self.assertIn("refused", str(caught.exception))
         self.assertIn("allowance", str(caught.exception))
 
-    def test_meshy_plan_without_key_or_reference_is_refused(self):
-        with self.assertRaises(ProviderError):
-            meshy.Meshy({}).plan(self.job("prop"))
+    def test_meshy_plan_without_reference_is_refused(self):
         with self.assertRaises(ProviderError):
             self.adapter.plan({**self.job("prop"), "reference": None})
+
+    def test_meshy_mcp_plan_needs_no_key_and_rest_does(self):
+        keyless = meshy.Meshy({"AI_TOOLKITS_STATE": self.env["AI_TOOLKITS_STATE"]})
+        with mock.patch.object(meshy.Meshy, "balance", REAL_BALANCE):  # the real one: None without a key
+            self.assertIsNone(keyless.balance())
+            plan = keyless.plan(self.job("prop"))
+        self.assertEqual(plan["mcp"]["tool"], "meshy_image_to_3d")
+        self.assertIsNone(plan["rest"])
+        self.assertIsNone(plan["balance"])
+        self.assertEqual(plan["billing"], meshy.BILLING)
+        self.assertIn("MCP server", plan["billing"]["mcp"])
+        self.assertIn("MESHY_API_KEY", plan["billing"]["rest"])
+        self.assertIsNotNone(self.adapter.plan(self.job("prop"))["rest"])  # with the key: REST too
+        with self.assertRaises(ProviderError) as caught:
+            keyless.submit(self.job("prop"))
+        self.assertIn("MESHY_API_KEY not set", str(caught.exception))
+        with self.assertRaises(ProviderError):  # text-to-3d is REST only
+            keyless.plan({"operation": "text-to-3d", "prompt": "x"})
 
     def test_meshy_record_writes_provenance_and_settles_the_ledger(self):
         task = fixture("image_to_3d_task.json")
