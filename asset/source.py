@@ -11,10 +11,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the folder that 
 from common import economics, usage  # noqa: E402
 try:
     from . import provenance as prov
+    from . import reference as ref_module
     from . import providers
     from .providers import base, meshy, tripo
 except ImportError:  # cli.py imports this file as a top-level module, outside the asset package
     import provenance as prov
+    import reference as ref_module
     import providers
     from providers import base, meshy, tripo
 
@@ -139,13 +141,16 @@ def record(registry, name, source, licence, processing="-"):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def record_provenance(out, name, provider, task_id=None, prompt=None, model=None, licence="", env=None):
+def record_provenance(out, name, provider, task_id=None, prompt=None, model=None, licence="", env=None,
+                      reference=None):
     """provenance.json for a model made through an MCP call; the cost comes from the usage ledger line with this task
     id (null when there is none). Returns the path."""
+    if reference:  # a path to reference.json
+        reference = ref_module.load(reference)
     estimated, actual = prov.ledger_cost(usage.entries(env), provider, task_id)
     model = model or providers.ADAPTERS[provider].capabilities["text-to-3d"]
     return prov.write(Path(out) / name, provider, model, task_id, prompt, licence, estimated, actual,
-                      usage.price(provider)["unit"])
+                      usage.price(provider)["unit"], reference)
 
 
 def provenance_issues(registry, folders):
