@@ -1,0 +1,59 @@
+{
+  "routes": {
+    "lyria/gemini-api": {
+      "execution": "api",
+      "billing": "api",
+      "credentials": ["GEMINI_API_KEY"],
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta/interactions",
+      "models": {
+        "lyria-3.5": {"stage": "GA", "length": "full song, about 2 minutes, steered in the prompt", "output": "audio/mpeg 44.1 kHz stereo"},
+        "lyria-3-clip-preview": {"stage": "preview (legacy)", "length": "30 s clip", "output": "audio/mpeg 44.1 kHz stereo"},
+        "lyria-3-pro-preview": {"stage": "preview (legacy)", "length": "full song", "output": "audio/mpeg"}
+      },
+      "price": "lyria-3.5 and lyria-3-pro-preview 0.08 USD per song, lyria-3-clip-preview 0.04 USD per 30 s clip; no free tier",
+      "price_source": "https://aistudio.google.com/docs/pricing",
+      "quota": "per Google Cloud project, not per key; per-model RPM and RPD are only shown in AI Studio; preview models are more limited; spend-based limits per usage tier",
+      "quota_source": "https://aistudio.google.com/docs/rate-limits",
+      "terms": "https://aistudio.google.com/docs/terms",
+      "docs": "https://aistudio.google.com/docs/music-generation",
+      "verified": "2026-12-02",
+      "note": "interactions.create with Api-Revision 2026-05-20; audio in steps[].content[] blocks of type audio (base64 MP3), lyrics in text blocks; SynthID watermark on all audio. Lyria RealTime (streaming) is out of scope"
+    },
+    "lyria/vertex-ai": {
+      "execution": "api",
+      "billing": "api",
+      "credentials": ["GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_ACCESS_TOKEN"],
+      "endpoint": "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global",
+      "models": {
+        "lyria-3-pro-preview": {"stage": "preview, released 2026-03-25", "length": "full song, up to 184 s", "output": "audio/mp3 44.1 kHz 192 kbps", "pricing_name": "Lyria 3 Pro"},
+        "lyria-3-clip-preview": {"stage": "preview, released 2026-03-25", "length": "30 s clip", "output": "audio/mp3 44.1 kHz 192 kbps", "pricing_name": "Lyria 3"},
+        "lyria-002": {"stage": "GA, released 2025-10-27", "length": "32.8 s clip, instrumental", "output": "audio/wav 48 kHz", "pricing_name": "Lyria 2"}
+      },
+      "price": "Lyria 3 Pro 0.08 USD per song, Lyria 3 0.04 USD per 30 s clip, Lyria 2 0.06 USD per clip",
+      "price_source": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
+      "quota": "10 online prediction requests per minute per base model (region global), per model card",
+      "quota_source": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/lyria/lyria-3",
+      "terms": "https://cloud.google.com/terms/service-terms",
+      "docs": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/music/generate-music",
+      "verified": "2026-12-02",
+      "note": "Vertex AI is now named Gemini Enterprise Agent Platform. Lyria 3 ids use POST .../interactions (same reply shape as the Gemini API); lyria-002 uses POST .../publishers/google/models/lyria-002:predict with predictions[].audioContent (base64 WAV). Lyria 3 preview cards say customers may use it for production or commercial purposes under Pre-GA terms"
+    },
+    "lyria/gemini-app": {
+      "execution": "handoff",
+      "billing": "subscription",
+      "credentials": [],
+      "endpoint": null,
+      "models": {
+        "app": {"stage": "consumer app", "length": "chosen in the app", "output": "downloaded file"}
+      },
+      "price": "Google AI Plus 4.99 EUR, AI Pro 21.99 EUR, AI Ultra from 99.99 EUR per month (Portugal); music under a compute-based usage limit, no per-song count; no API usage included",
+      "price_source": "https://one.google.com/about/google-ai-plans/",
+      "quota": "compute-based usage limit per plan (Plus 2x, Pro 4x standard), no published per-song count",
+      "quota_source": "https://support.google.com/gemini/answer/16275805",
+      "terms": "https://policies.google.com/terms",
+      "docs": "https://support.google.com/gemini/answer/16275805",
+      "verified": "2026-12-02",
+      "note": "Never automated: the owner makes the track in the Gemini app, then `import --source lyria --route lyria/gemini-app`"
+    }
+  }
+}

@@ -2,15 +2,15 @@
 
 Never trusts the saved plan: it runs plan.plan() again on the plan's job, so the provider, the commercial licence,
 API billing, the allowance and the approved budget are checked against today's ledger. Only a READY plan calls a
-provider; a WAIT or FAIL plan calls nothing. Each provider has its own adapter module; there is no default provider
-and no fallback.
+provider; a WAIT, HANDOFF or FAIL plan calls nothing. Each provider has its own adapter module; there is no default
+provider and no fallback.
 """
 import json
 from pathlib import Path
 
-from audio import elevenlabs, plan
+from audio import elevenlabs, lyria, plan
 
-ADAPTERS = {"elevenlabs": elevenlabs.generate}
+ADAPTERS = {"elevenlabs": elevenlabs.generate, "lyria": lyria.generate}
 
 
 def generate(plan_path, dest, registry):

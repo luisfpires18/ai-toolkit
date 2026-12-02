@@ -15,7 +15,7 @@ from common import economics, prices, usage
 def estimate(provider, operation, job):
     """(price with "count" and "total", None), or (None, why it is unpriced)."""
     try:
-        found = prices.price(provider, operation, job.get("model"))
+        found = prices.price(provider, operation, job.get("model"), job.get("route"))
     except ValueError as error:
         return None, f"unpriced: {error}"
     route, seconds = job.get("route"), job.get("seconds")
