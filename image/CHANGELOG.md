@@ -7,6 +7,7 @@ One entry per tag `image-vX.Y.Z`, newest first. `image.__version__` equals the n
 - `licence` command: the commercial licence verdict from `common/licences.json` for a provider route and the game's `.ai/PROJECT.md` (AIT-031).
 - `handoff <job.json>` and `import <file> --request <request.json>`: `image_provider` (`openai`, `gemini`, `import`) resolved Issue > Milestone > `.ai/PROJECT.md` with no default; `handoff` writes the request for the owner's own tool and prints `WAIT:`; `import` copies the result with a provenance record carrying the provider, model, subscription, route and licence verdict, and refuses a missing request or a refused route. No image API is called (AIT-038).
 - `import` writes the provenance record in the shared `common/provenance.py` shape (`source`, `licence`, `date`, `file`, `sha256`, `licence_check`, as audio) and adds the tool, request path, prompt, style notes, size and references by path and sha256 (not copied). New `provenance <dir>` FAILs with the path of every image that has no record or no licence (AIT-039).
+- `consistency <dir> --reference <set> [--profile P]`: objective PASS/FAIL per sprite (or per frame) against a reference set on size, pivot, alpha, palette distance, outline width and frame grid, thresholds from a profile JSON over built-in defaults. Style fit, readability and appeal go to an `owner_review` list with no verdict and never change PASS (AIT-040).
 
 ## 0.1.0 - 2026-11-30
 
