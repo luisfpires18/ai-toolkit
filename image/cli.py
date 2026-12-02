@@ -6,6 +6,8 @@ the full report to disk (default image/out/<command>/report.json, or --report FI
   python image/cli.py fit <file> --size WxH --out D [--filter lanczos|nearest] [--trim] [--pad [--pivot P]]
   python image/cli.py sheet-check <sheet.png> --frame WxH [--grid CxR]
   python image/cli.py licence <provider> [--route R] [--project D]   (may this route be used in this project)
+  python image/cli.py handoff <job.json>                  (write the request for the owner's tool; prints WAIT:)
+  python image/cli.py import <file> --request <request.json> [--dest D]   (copy the result with its licence record)
 
 Agents call this contract and read API.md; they do not read the modules.
 """
@@ -20,7 +22,7 @@ OUT = HERE / "out"
 
 sys.path.insert(0, str(ROOT))  # the folder that holds image/ and common/
 from common import licences, report  # noqa: E402
-from image import ops  # noqa: E402
+from image import handoff, ops  # noqa: E402
 
 finish = functools.partial(report.finish, out=OUT)  # default report: image/out/<command>/report.json
 
@@ -63,6 +65,23 @@ def sheet_check_command(args):
                   args.report)
 
 
+def handoff_command(args):
+    """Write the request for the owner's authorized tool and stop with WAIT:; FAIL writes no request."""
+    issues, result, path = handoff.handoff(args.job)
+    if issues:
+        return finish("handoff", issues, result, args.report)
+    report.write_report("handoff", {"command": "handoff", "passed": True, "issues": [], **result}, args.report, OUT)
+    print(f"WAIT: make the image in {result['tool']} from {path}, then run "
+          f"image/cli.py import <file> --request {path}")
+    return 0
+
+
+def import_command(args):
+    """Copy the owner's result with its request and licence record; never calls an image API."""
+    issues, result = handoff.import_image(args.file, args.request, args.dest)
+    return finish("import", issues, result or {"input": args.file}, args.report)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="image/cli.py", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -91,7 +110,15 @@ def main(argv=None):
     sheet.add_argument("--frame", type=_size, required=True, help="frame size, WxH or one number")
     sheet.add_argument("--grid", type=_size, help="expected columns x rows")
     sheet.set_defaults(run=sheet_check_command)
-    for command in (check, fit, sheet):
+    hand = sub.add_parser("handoff", help="write the image request for the owner's tool and stop with WAIT:")
+    hand.add_argument("job", help="job.json: name, prompt, size, target, references, style_notes, provider layers")
+    hand.set_defaults(run=handoff_command)
+    imp = sub.add_parser("import", help="copy an image made from a handoff request, with its licence record")
+    imp.add_argument("file")
+    imp.add_argument("--request", help="the request.json handoff wrote; required, an import without one FAILs")
+    imp.add_argument("--dest", help="folder to copy into (default: the request's target file)")
+    imp.set_defaults(run=import_command)
+    for command in (check, fit, sheet, hand, imp):
         command.add_argument("--report", help="where to write the full report")
     licences.add_parser(sub, finish)
     args = parser.parse_args(argv)
