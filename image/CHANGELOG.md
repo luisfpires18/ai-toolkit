@@ -5,6 +5,7 @@ One entry per tag `image-vX.Y.Z`, newest first. `image.__version__` equals the n
 ## Unreleased
 
 - `licence` command: the commercial licence verdict from `common/licences.json` for a provider route and the game's `.ai/PROJECT.md` (AIT-031).
+- `handoff <job.json>` and `import <file> --request <request.json>`: `image_provider` (`openai`, `gemini`, `import`) resolved Issue > Milestone > `.ai/PROJECT.md` with no default; `handoff` writes the request for the owner's own tool and prints `WAIT:`; `import` copies the result with a provenance record carrying the provider, model, subscription, route and licence verdict, and refuses a missing request or a refused route. No image API is called (AIT-038).
 
 ## 0.1.0 - 2026-11-30
 
