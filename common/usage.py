@@ -2,7 +2,8 @@
 
 The ledger is ${AI_TOOLKITS_STATE:-~/.ai-toolkits}/usage.jsonl, one JSON line per paid call:
   id, time (UTC ISO), provider, task_id, units, unit, estimated, actual (null until known), repo, issue
-Optional, absent on older lines: operation, balance_before, balance_after, accepted (true once the owner took the asset).
+Optional, absent on older lines: operation, category (audio: music, sfx, voice, ambience), balance_before,
+balance_after, accepted (true once the owner took the asset).
 Local figures know only this machine ("this machine"); a provider's own balance is "account". Allowances come from
 ${AI_TOOLKITS_ALLOWANCES:-<state>/allowances.json}, {"meshy": 500, ...}; only the owner edits that file, code never does.
 """
@@ -20,8 +21,10 @@ PRICES = {
               "source": "https://docs.meshy.ai/en/api/pricing", "checked": "2026-10-12"},
     "tripo": {"cost": 1, "unit": "credits", "note": "placeholder, not a verified price", "placeholder": True,
               "source": "https://platform.tripo3d.ai/docs/billing", "checked": None},
-    "elevenlabs": {"cost": 1, "unit": "characters", "note": "per character of text",
-                   "source": "https://elevenlabs.io/pricing/api", "checked": None},
+    "elevenlabs": {"cost": 1, "unit": "credits", "note": "1 credit per character of text on the website",
+                   "source": "https://elevenlabs.io/pricing", "checked": "2026-12-02"},
+    "lyria": {"cost": None, "unit": "usd", "note": "API billed per song or clip; per-model prices in prices.json",
+              "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing", "checked": "2026-12-02"},
     "google": {"cost": None, "unit": "requests", "note": "AI Pro through agy has no usage API",
                "source": "https://one.google.com/about/google-ai-plans/", "checked": None},
 }
@@ -69,7 +72,7 @@ def entries(env=None):
 
 
 def log_call(provider, units, estimated, task_id=None, repo=None, issue=None, env=None, operation=None,
-             balance_before=None):
+             balance_before=None, category=None):
     """Append one line before a paid call is made; returns its id for settle()."""
     env = os.environ if env is None else env
     entry = {"id": uuid.uuid4().hex, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -77,6 +80,8 @@ def log_call(provider, units, estimated, task_id=None, repo=None, issue=None, en
              "estimated": estimated, "actual": None, "repo": repo or Path.cwd().name,
              "issue": issue or env.get("AI_TOOLKITS_ISSUE"), "operation": operation,
              "balance_before": balance_before}
+    if category:
+        entry["category"] = category
     path = ledger_path(env)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as ledger:
@@ -115,6 +120,22 @@ def totals(env=None):
         row["estimated"] += entry["estimated"] or 0
         row["actual"] += entry["actual"] or 0
     return found
+
+
+def breakdown(names, env=None):
+    """One printable line per provider, category and operation of the named providers, estimated and actual kept
+    apart (this machine). actual sums only settled lines; `n unsettled` counts lines with no actual yet."""
+    rows = {}
+    for entry in entries(env):
+        if entry["provider"] in names:
+            key = (entry["provider"], entry.get("category") or "-", entry.get("operation") or "-")
+            row = rows.setdefault(key, {"unit": entry["unit"], "estimated": 0, "actual": 0, "unsettled": 0})
+            row["estimated"] += entry["estimated"] or 0
+            row["actual"] += entry["actual"] or 0
+            row["unsettled"] += entry["actual"] is None
+    return [f"{p} {c} {o}: estimated {r['estimated']} {r['unit']} | actual {r['actual']} {r['unit']}"
+            + (f" ({r['unsettled']} unsettled)" if r["unsettled"] else "") + " (this machine)"
+            for (p, c, o), r in sorted(rows.items())] or [f"no {', '.join(names)} spend in the ledger (this machine)"]
 
 
 def refusal(provider, cost, env=None):

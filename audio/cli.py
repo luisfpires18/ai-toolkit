@@ -6,10 +6,12 @@ the full report to disk (default audio/out/<command>/report.json, or --report FI
   python audio/cli.py validate <file|folder> --profile sfx|ui|voice|music|music_loop|ambience [LOOP] [--report FILE]
   LOOP (music_loop only): --length S | --bpm B --bars N [--beats-per-bar 4]
   python audio/cli.py import <file> --source S --licence L [--dest D] [--registry assets.md] [--tool|--model T]
-                      [--prompt P|--voice-id V] [--characters N|--credits N] [--issue N] [--route R] [--report FILE]
+                      [--prompt P|--voice-id V] [--characters N|--credits N] [--category C] [--issue N] [--route R]
+                      [--report FILE]
   python audio/cli.py provenance [folder] [--report FILE]
   python audio/cli.py licence <provider> [--route R] [--project D] [--report FILE]
   python audio/cli.py plan <job.json> [--report FILE]   (PASS, FAIL, or `WAIT: <reason>` with exit 0)
+  python audio/cli.py usage [--report FILE]   (audio spend per provider, category and operation; then PASS)
 
 Agents call this contract and read API.md; they do not read the modules.
 """
@@ -21,10 +23,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = HERE / "out"
+AUDIO = ("elevenlabs", "lyria")  # the providers whose ledger lines `usage` shows
 
 sys.path.insert(0, str(ROOT))  # the folder that holds audio/ and common/
 from audio import loop, measure, plan, process, provenance  # noqa: E402
-from common import licences, report  # noqa: E402
+from common import licences, report, usage  # noqa: E402
 
 finish = functools.partial(report.finish, out=OUT)  # default report: audio/out/<command>/report.json
 
@@ -86,7 +89,7 @@ def validate_command(args):
 def import_command(args):
     """Copy an owner-made or generated file into --dest with provenance; never calls a generation API."""
     details = {"tool": args.tool, "model": args.model, "prompt": args.prompt, "voice_id": args.voice_id,
-               "characters": args.characters, "credits": args.credits, "issue": args.issue}
+               "characters": args.characters, "credits": args.credits, "issue": args.issue, "category": args.category}
     issues, result = provenance.import_audio(args.file, args.source, args.licence, args.dest, args.registry, details,
                                              route=args.route)
     return finish("import", issues, result or {"input": args.file}, args.report)
@@ -95,6 +98,16 @@ def import_command(args):
 def provenance_command(args):
     """FAIL on any audio file under the folder without a provenance record."""
     return finish("provenance", provenance.check(args.folder), {"folder": args.folder}, args.report)
+
+
+def usage_command(args):
+    """Print the audio ledger lines per provider, category and operation, estimated and actual apart."""
+    try:
+        found = usage.breakdown(AUDIO)
+    except ValueError as error:
+        return finish("usage", [str(error)], {}, args.report)
+    print("\n".join(found))
+    return finish("usage", [], {"lines": found}, args.report)
 
 
 def main(argv=None):
@@ -122,6 +135,7 @@ def main(argv=None):
     imp.add_argument("--voice-id")
     imp.add_argument("--characters", type=int, help="ElevenLabs characters spent; adds one usage ledger line")
     imp.add_argument("--credits", type=int)
+    imp.add_argument("--category", choices=plan.CATEGORIES, help="music, sfx, voice or ambience, kept on the ledger line")
     imp.add_argument("--issue")
     imp.add_argument("--route", help="the common/licences.json route, e.g. elevenlabs/api/creator (default: the "
                      "project's licence_routes entry for --source)")
@@ -134,7 +148,9 @@ def main(argv=None):
         command.add_argument("--bpm", type=float, help="tempo; with --bars sets the loop length (music_loop)")
         command.add_argument("--bars", type=int, help="loop length in bars at --bpm (music_loop)")
         command.add_argument("--beats-per-bar", type=int, default=4, help="beats per bar for --bars (default 4)")
-    for command in (make, check, imp, pro):
+    spent = sub.add_parser("usage", help="audio spend per provider, category and operation (this machine's ledger)")
+    spent.set_defaults(run=usage_command)
+    for command in (make, check, imp, pro, spent):
         command.add_argument("--report", help="where to write the full report")
     licences.add_parser(sub, finish)
     plan.add_parser(sub, finish, functools.partial(report.write_report, out=OUT))

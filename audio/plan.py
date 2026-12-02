@@ -2,28 +2,33 @@
 
 Never calls a provider. Order: read the job, resolve `audio_provider` for its category (Issue > Milestone >
 .ai/PROJECT.md, common/providers.py; no default, no fallback), check the provider has that category's operation,
-check the commercial licence (common/licences.py), then write <out>/plan.json. Inside an approved task (Issue) or
-milestone budget the plan is ready (PASS); without one it prints `WAIT: ...` and exits 0. A missing provider, an
-unknown operation or a licence refusal FAILs with no plan.json.
+check the commercial licence (common/licences.py), price the call and check billing, allowance and budget
+(audio/spend.py), then write <out>/plan.json. Inside an approved task (Issue) or milestone budget the plan is ready
+(PASS); without one it prints `WAIT: ...` and exits 0. A missing provider, an unknown operation, a licence refusal, an
+unpriced operation, unauthorized API billing (`api billing not authorized`), or a call over the allowance or budget
+FAILs with no plan.json.
 
 Job JSON (paths relative to the job file):
-  {"name", "category": music|sfx|voice|ambience, "prompt"?, "model"?, "route"?: a common/licences.json route,
+  {"name", "category": music|sfx|voice|ambience, "prompt"?: text (spoken text for voice), "model"?, "seconds"?: N,
+   "route"?: a common/licences.json route,
    "issue"?: {"audio_provider"?: name | {category: name}, "budget"?: BUDGET},
    "milestone"?: {"audio_provider"?: ..., "budget"?: BUDGET}, "out"?: folder (default <job dir>/<name>)}
-  BUDGET: {"approved": "YYYY-MM-DD", "credits"?: N, "eur"?: N}, approved by the owner on the task or milestone.
+  BUDGET: {"approved": "YYYY-MM-DD", "credits"?: N, "eur"?: N, "usd"?: N, "ref"?: issue}, approved by the owner on
+  the task or milestone; spend counts ledger lines since the approved date (only issue == ref when ref is set).
 """
 import json
 import re
 from pathlib import Path
 
-from common import licences, prices, providers
+from audio import spend
+from common import licences, providers
 
 KEY = "audio_provider"
 CATEGORIES = ("music", "sfx", "voice", "ambience")
 OPERATIONS = {"elevenlabs": {"sfx": "sound_effects", "ambience": "sound_effects", "voice": "text_to_speech",
                              "music": "music"},
               "lyria": {"music": "music"}}
-KEYS = {"name", "category", "prompt", "model", "route", "issue", "milestone", "out"}
+KEYS = {"name", "category", "prompt", "model", "seconds", "route", "issue", "milestone", "out"}
 LAYER_KEYS = {KEY, "budget"}
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
@@ -39,6 +44,9 @@ def load_job(path):
         raise ValueError(f"job {path.name} must be an object using only {sorted(KEYS)}")
     if not job.get("name") or job.get("category") not in CATEGORIES:
         raise ValueError(f"job {path.name} needs a name and a category: one of {', '.join(CATEGORIES)}")
+    seconds = job.get("seconds")
+    if seconds is not None and (isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds <= 0):
+        raise ValueError(f"job {path.name} seconds must be a number above 0")
     for layer in ("issue", "milestone"):
         value = job.get(layer) or {}
         if not isinstance(value, dict) or set(value) - LAYER_KEYS:
@@ -50,10 +58,10 @@ def load_job(path):
 
 
 def approved(value):
-    """True for an owner-approved budget: an approved YYYY-MM-DD date and a positive credits or eur amount."""
+    """True for an owner-approved budget: an approved YYYY-MM-DD date and a positive credits, eur or usd amount."""
     return (isinstance(value, dict) and bool(DATE.fullmatch(str(value.get("approved", ""))))
             and any(isinstance(value.get(k), (int, float)) and not isinstance(value.get(k), bool) and value[k] > 0
-                    for k in ("credits", "eur")))
+                    for k in ("credits", "eur", "usd")))
 
 
 def budget(job):
@@ -64,21 +72,8 @@ def budget(job):
     return None
 
 
-def hold(found, estimate):
-    """The WAIT reason that keeps a plan from proceeding, or None. Seam for AIT-033: it adds the price, allowance,
-    over-budget and API-billing checks here; today only a missing approved budget holds the plan."""
-    if found is None:
-        return ("no approved task or milestone budget: the owner states one (approved date and credits or eur) on "
-                "the issue or milestone, then run plan again")
-    return None
-
-
-def estimate(provider, operation, model):
-    """The common/prices.json price of the operation, or None while it is unpriced (AIT-033 adds audio prices)."""
-    try:
-        return prices.price(provider, operation, model)
-    except ValueError:
-        return None
+WAIT = ("no approved task or milestone budget: the owner states one (approved date and credits, eur or usd) on the "
+        "issue or milestone, then run plan again")
 
 
 def plan(job_path):
@@ -102,9 +97,12 @@ def plan(job_path):
         return [str(error)], base, None
     if refused:
         return [refused], {**base, "licence": verdict}, None
+    cost, unpriced = spend.estimate(provider, operation, {**job, "route": job.get("route") or verdict.get("route")})
     found = budget(job)
-    cost = estimate(provider, operation, job.get("model"))
-    wait = hold(found, cost)
+    refused = unpriced or spend.refusal(provider, cost, found)
+    if refused:
+        return [refused], {**base, "estimate": cost, "budget": found}, None
+    wait = None if found else WAIT
     result = {"name": job["name"], **base, "route": verdict["route"], "model": job.get("model"),
               "operation": operation, "prompt": job.get("prompt"), "estimate": cost, "budget": found,
               "licence": licences.kept(verdict), "status": "WAIT" if wait else "READY", "wait": wait}

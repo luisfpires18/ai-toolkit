@@ -29,6 +29,24 @@ class EconomicsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             prices.price("meshy", "teleport")
 
+    def test_every_price_and_tier_has_source_and_check_date(self):
+        table = json.loads(prices.PATH.read_text(encoding="utf-8"))
+        found = [entry for ops in table.values() for models in ops.values() for entry in models.values()]
+        self.assertGreater(len(found), 30)
+        for entry in found:
+            self.assertTrue(entry["source"].startswith("https://"), entry)
+            self.assertRegex(entry["checked"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertEqual(prices.tiers()["elevenlabs"]["creator"]["credits_per_month"], 121000)
+        got = prices.price("lyria", "music", "lyria-3.5")
+        self.assertEqual((got["cost"], got["unit"], got["billing"]), (0.08, "usd", "api"))
+
+    def test_api_billing_is_authorized_only_by_the_owner_file(self):
+        self.assertIsNone(prices.api_authorized("lyria/gemini-api", self.env))
+        prices.billing_path(self.env).parent.mkdir(parents=True, exist_ok=True)
+        prices.billing_path(self.env).write_text('{"lyria/gemini-api": "2026-12-02", "lyria/vertex-ai": "yes"}')
+        self.assertEqual(prices.api_authorized("lyria/gemini-api", self.env), "2026-12-02")
+        self.assertIsNone(prices.api_authorized("lyria/vertex-ai", self.env))  # not a date: not authorized
+
     def test_balance_drop_of_75_with_two_lines_of_25_leaves_25_unexplained(self):
         self.put("balances.jsonl", [{"time": "2026-12-01T10:00:00Z", "provider": "meshy", "balance": 500},
                                     {"time": "2026-12-01T12:00:00Z", "provider": "meshy", "balance": 425}])

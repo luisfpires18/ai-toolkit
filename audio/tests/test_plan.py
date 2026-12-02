@@ -1,4 +1,5 @@
-"""audio/cli.py plan: provider per category, licence stop, budget WAIT. No ffmpeg; urlopen raises, so no network."""
+"""audio/cli.py plan: provider per category, licence stop, budget WAIT. No ffmpeg; urlopen raises, so no network.
+Price, allowance and budget refusals are in test_spend.py."""
 import contextlib
 import io
 import json
@@ -14,10 +15,13 @@ from audio import cli  # noqa: E402
 from common import licences  # noqa: E402
 
 BUDGET = {"approved": "2026-12-01", "credits": 5000}
+SFX = "eleven_text_to_sound_v2"
 OWNER = "audio_provider: {music: lyria, sfx: elevenlabs, voice: elevenlabs, ambience: elevenlabs}"
 
 
-class PlanTest(unittest.TestCase):
+class PlanCase(unittest.TestCase):
+    """A temp project, state folder (ElevenLabs allowance 10000) and job runner; no tests of its own."""
+
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
@@ -25,6 +29,13 @@ class PlanTest(unittest.TestCase):
         net = mock.patch("urllib.request.urlopen", side_effect=AssertionError("network call in a test"))
         net.start()
         self.addCleanup(net.stop)
+        state = self.root / "state"
+        env = mock.patch.dict("os.environ", {"AI_TOOLKITS_STATE": str(state),
+                                             "AI_TOOLKITS_ALLOWANCES": str(state / "allowances.json")})
+        env.start()
+        self.addCleanup(env.stop)
+        state.mkdir()
+        (state / "allowances.json").write_text('{"elevenlabs": 10000}', encoding="utf-8")
 
     def project(self, *lines):
         (self.root / ".ai").mkdir(exist_ok=True)
@@ -43,13 +54,15 @@ class PlanTest(unittest.TestCase):
 
     def run_plan(self, **job):
         path = self.root / "job.json"
-        path.write_text(json.dumps({"name": "hit", "category": "sfx", **job}), encoding="utf-8")
+        path.write_text(json.dumps({"name": "hit", "category": "sfx", "model": SFX, **job}), encoding="utf-8")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = cli.main(["plan", str(path), "--report", str(self.root / "report.json")])
         plan = self.root / job.get("out", "hit") / "plan.json"
         return code, out.getvalue().strip(), json.loads(plan.read_text()) if plan.exists() else None
 
+
+class PlanTest(PlanCase):
     def test_unset_category_fails_with_no_plan(self):
         self.project("audio_provider: {music: lyria}", "commercial: false")
         code, line, plan = self.run_plan(issue={"budget": BUDGET})
@@ -59,10 +72,11 @@ class PlanTest(unittest.TestCase):
         self.project(OWNER, "commercial: false")
         milestone = {"audio_provider": "lyria", "budget": BUDGET}
         code, line, plan = self.run_plan(category="music", issue={"audio_provider": {"music": "elevenlabs"}},
-                                         milestone=milestone)
+                                         milestone=milestone, model="music_v1", seconds=30)
         self.assertEqual((code, line), (0, "PASS"))
         self.assertEqual((plan["provider"], plan["provider_from"], plan["operation"]), ("elevenlabs", "issue", "music"))
         code, line, plan = self.run_plan(category="voice", issue={"audio_provider": {"music": "elevenlabs"}},
+                                         model="eleven_multilingual_v2", prompt="Halt!",
                                          milestone={"audio_provider": {"music": "lyria"}, "budget": BUDGET})
         self.assertEqual((plan["provider"], plan["operation"]), ("elevenlabs", "text_to_speech"))
         self.assertTrue(plan["provider_from"].endswith("PROJECT.md"))
@@ -77,7 +91,7 @@ class PlanTest(unittest.TestCase):
 
     def test_inside_approved_budget_the_plan_is_ready(self):
         self.project(OWNER, "commercial: false")
-        code, line, plan = self.run_plan(prompt="sword hit", model="eleven_text_to_sound_v2",
+        code, line, plan = self.run_plan(prompt="sword hit",
                                          milestone={"budget": {"approved": "2026-12-01", "eur": 20}},
                                          issue={"budget": BUDGET})
         self.assertEqual((code, line), (0, "PASS"))
@@ -85,7 +99,7 @@ class PlanTest(unittest.TestCase):
                          {"category": "sfx", "provider": "elevenlabs", "operation": "sound_effects",
                           "model": "eleven_text_to_sound_v2", "status": "READY"})
         self.assertEqual(plan["budget"]["from"], "issue")
-        self.assertIsNone(plan["estimate"])  # audio prices arrive with AIT-033
+        self.assertEqual((plan["estimate"]["total"], plan["estimate"]["unit"]), (200, "credits"))
         self.assertIn("commercial", plan["licence"])
 
     def test_licence_refusal_stops_a_production_plan(self):
