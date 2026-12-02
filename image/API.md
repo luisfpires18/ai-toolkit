@@ -20,7 +20,7 @@ Prints one line, `PASS` or `FAIL: <first issue>`, writes the JSON report (defaul
 - `ops.FILTERS`: `{"nearest", "lanczos"}` to Pillow resampling filters.
 
 ## handoff
-- `handoff.resolve(issue=None, milestone=None, start=".") -> (provider, where)`: Issue > Milestone > `.ai/PROJECT.md` `image_provider:`; ValueError when unset or not in `handoff.PROVIDERS`.
+- `handoff.resolve(issue=None, milestone=None, start=".") -> (provider, where)`: Issue > Milestone > `.ai/PROJECT.md` `image_provider:` via `common/providers.resolve`; ValueError when unset or not in `handoff.PROVIDERS`.
 - `handoff.handoff(job_path) -> (issues, report, request path | None)`: `handoff` above.
 - `handoff.import_image(file, request_path, dest=None) -> (issues, result)`: `import` above.
 - `handoff.licence_check(provider, start, route=None) -> (verdict, refusal | None)`: `common/licences.check`; for `import` the route's provider.

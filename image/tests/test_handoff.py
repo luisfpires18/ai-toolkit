@@ -58,7 +58,7 @@ class HandoffTest(Base):
     def test_unset_provider_fails_and_writes_no_request(self):
         code, line = self.handoff()
         self.assertEqual(code, 1)
-        self.assertIn("no image_provider set", line)
+        self.assertIn("no image_provider for image", line)
         self.assertFalse((self.dir / "hero" / "request.json").exists())
 
     def test_unknown_provider_fails(self):

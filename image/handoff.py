@@ -2,7 +2,7 @@
 through a written request and a tracked import. Stdlib only; nothing here calls an image API or the network.
 
 image_provider is one of PROVIDERS, resolved Issue > Milestone > .ai/PROJECT.md (`image_provider: <name>` in the
-nearest PROJECT.md from the job folder up to the repository root). No toolkit default and no fallback.
+nearest PROJECT.md from the job folder up to the repository root; common/providers.py). No default, no fallback.
 `import` means the image was made elsewhere; its licence is the job's `route` (a common/licences.json route).
 
 Job JSON (paths relative to the job file):
@@ -13,12 +13,11 @@ Job JSON (paths relative to the job file):
 """
 import hashlib
 import json
-import re
 import shutil
 import time
 from pathlib import Path
 
-from common import licences
+from common import licences, providers
 
 KEY = "image_provider"
 PROVIDERS = ("openai", "gemini", "import")
@@ -31,34 +30,17 @@ TOOLS = {"openai": "ChatGPT or the OpenAI tool the owner is authorized for",
          "import": "the owner's own tool"}
 
 
-def project_value(start="."):
-    """(name, PROJECT.md path) of the first `image_provider:` line in the nearest .ai/PROJECT.md; (None, None).
-    shortcut: same rule as AIT-032's common/providers.py project_value; call that once both are on main."""
-    line = re.compile(rf"^\W*{KEY}\W*?:(.*)$", re.M | re.I)
-    here = Path(start).resolve()
-    for folder in (here, *here.parents):
-        path = folder / ".ai" / "PROJECT.md"
-        found = line.search(path.read_text(encoding="utf-8")) if path.is_file() else None
-        if found and found.group(1).strip(" `*"):
-            return found.group(1).strip(" `*"), str(path)
-        if (folder / ".git").exists():
-            break
-    return None, None
-
-
 def resolve(issue=None, milestone=None, start="."):
-    """(provider, where: "issue", "milestone" or the PROJECT.md path). ValueError when unset or not in PROVIDERS."""
-    name, where = issue, "issue"
-    if not name:
-        name, where = milestone, "milestone"
-    if not name:
-        name, where = project_value(start)
-    if not name:
-        raise ValueError(f"no {KEY} set: the owner sets one of {', '.join(PROVIDERS)} on the issue, the milestone "
-                         f"or as `{KEY}: <name>` in .ai/PROJECT.md")
-    if str(name).strip().lower() not in PROVIDERS:
+    """(provider, where: "issue", "milestone" or the PROJECT.md path) from common/providers.py; ValueError when
+    unset or not in PROVIDERS."""
+    try:
+        name, where = providers.resolve(KEY, "image", ("image",), issue, milestone, start)
+    except ValueError as error:
+        raise ValueError(f"{error}: the owner sets one of {', '.join(PROVIDERS)} on the issue, the milestone or as "
+                         f"`{KEY}: <name>` in .ai/PROJECT.md") from None
+    if name not in PROVIDERS:
         raise ValueError(f"unknown {KEY} {name!r} from {where}: one of {', '.join(PROVIDERS)}")
-    return str(name).strip().lower(), where
+    return name, where
 
 
 def licence_check(provider, start, route=None):
