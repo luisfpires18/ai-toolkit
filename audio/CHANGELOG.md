@@ -4,6 +4,7 @@ One entry per tag `audio-vX.Y.Z`, newest first. `audio.__version__` equals the n
 
 ## Unreleased
 
+- `plan <job.json>`: `audio_provider` per category (`music`, `sfx`, `voice`, `ambience`), resolved Issue > Milestone > `.ai/PROJECT.md` by the new shared `common/providers.py`, with no default and no fallback (`FAIL: no audio_provider for <category>`). Writes `plan.json` with provider, route, model, operation, estimate and the AIT-031 licence verdict; a licence refusal FAILs; without an owner-approved task or milestone budget it prints `WAIT:` and exits 0. Never calls a provider (AIT-032).
 - `music_loop` profile: `process --length S` or `--bpm B --bars N` cuts a seamless loop with a 50 ms equal-power crossfade (or a zero-crossing seam) before loudness normalization, and writes `LOOPSTART`/`LOOPLENGTH` tags (AIT-036).
 - `validate` with a loop profile checks the seam (`seam_step`, `seam_rms`, `seam_spectral`) and, with a length, `loop_length`; thresholds live in the profile's `loop` block (AIT-036). Other profiles are unchanged.
 - `import --route` and the commercial licence check from `common/licences.json` before any copy; `licence` command; records keep `licence_check`, and `provenance` FAILs a stored route that is not allowed for a commercial project (AIT-031).
