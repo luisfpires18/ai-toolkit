@@ -298,8 +298,12 @@ export function route(
   // Forcing skips the thresholds, not the tier check: a risky task already on
   // the deep tier keeps its exact id (`claude-opus-5-5[1m]` stays as it is).
   const sameTier = currentTier !== null && currentTier === wantedTier
+  // Fable sits above every tier and is only ever asked for on purpose (plans,
+  // reviews): no tier is a fit replacement, so the model is never moved off it.
+  const pinned = /fable/i.test(current.model)
 
   const model =
+    !pinned &&
     wantedModel &&
     wantedModel !== current.model &&
     !(forced && sameTier) &&
