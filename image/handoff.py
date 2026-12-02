@@ -4,6 +4,9 @@ through a written request and a tracked import. Stdlib only; nothing here calls 
 image_provider is one of PROVIDERS, resolved Issue > Milestone > .ai/PROJECT.md (`image_provider: <name>` in the
 nearest PROJECT.md from the job folder up to the repository root; common/providers.py). No default, no fallback.
 `import` means the image was made elsewhere; its licence is the job's `route` (a common/licences.json route).
+`import` writes <file>.provenance.json in the shared common/provenance.py shape (source = provider, licence = route)
+with prompt, tool, model, request and references by path and sha256 (never copied); `provenance` FAILs on any
+image under a folder that has no record.
 
 Job JSON (paths relative to the job file):
   {"name", "prompt", "size": "WxH", "target": the file the image is for, "references"?: [image paths],
@@ -17,14 +20,14 @@ import shutil
 import time
 from pathlib import Path
 
-from common import licences, providers
+from common import licences, provenance, providers
 
 KEY = "image_provider"
+IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tga")
 PROVIDERS = ("openai", "gemini", "import")
 KEYS = {"name", "prompt", "size", "target", "references", "style_notes", "model", "subscription", "route", "issue",
         "milestone", "out"}
 REQUEST = "request.json"
-SUFFIX = ".provenance.json"
 TOOLS = {"openai": "ChatGPT or the OpenAI tool the owner is authorized for",
          "gemini": "Gemini or the Google tool the owner is authorized for",
          "import": "the owner's own tool"}
@@ -135,10 +138,26 @@ def import_image(file, request_path, dest=None):
         return [f"refused: {target} exists with different content"], {}
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(file, target)  # copy, never move: the original stays where it is
-    entry = {"name": request["name"], "provider": request["provider"], "model": request.get("model"),
-             "subscription": request.get("subscription"), "route": found["route"], "request": str(request_path),
-             "prompt": request.get("prompt"), "file": file.name, "sha256": sha256(target),
-             "date": time.strftime("%Y-%m-%d"), "licence_check": licences.kept(found)}
-    record = target.with_name(target.name + SUFFIX)
-    record.write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
+    entry = {"source": request["provider"], "licence": found["route"], "date": time.strftime("%Y-%m-%d"),
+             "file": file.name, "sha256": sha256(target), "licence_check": licences.kept(found),
+             "name": request["name"], "provider": request["provider"], "tool": request.get("tool"),
+             "model": request.get("model"), "subscription": request.get("subscription"), "route": found["route"],
+             "request": str(Path(request_path).resolve()), "prompt": request.get("prompt"),
+             "style_notes": request.get("style_notes"), "size": request.get("size"),
+             "references": request.get("references") or []}
+    record = provenance.write(target, entry)
     return [], {"file": str(target), "provenance": str(record), **entry}
+
+
+def images(folder):
+    """Every image under folder (or the file itself), sorted; .provenance.json records are not images."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return [folder]
+    return sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in IMAGES)
+
+
+def check(folder):
+    """Issues naming every image under folder with no readable provenance record with a licence, and records whose
+    licence_check route is not allowed today (common/provenance.py)."""
+    return provenance.check(images(folder), folder)

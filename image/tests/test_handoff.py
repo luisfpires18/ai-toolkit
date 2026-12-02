@@ -14,7 +14,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder that holds image/ and common/
 from common import licences  # noqa: E402
-from image import cli  # noqa: E402
+from image import cli, handoff  # noqa: E402
 
 
 def run(*argv):
@@ -102,7 +102,7 @@ class HandoffTest(Base):
         self.assertEqual((code, "no such reference" in line), (1, True))
 
 
-class ImportTest(Base):
+class Imported(Base):
 
     def setUp(self):
         super().setUp()
@@ -112,6 +112,9 @@ class ImportTest(Base):
 
     def import_(self, *extra):
         return run("import", self.result, *extra, "--report", self.report)
+
+
+class ImportTest(Imported):
 
     def test_import_without_a_request_fails(self):
         code, line = self.import_()
@@ -157,6 +160,49 @@ class ImportTest(Base):
         code, line = self.import_("--request", self.dir / "hero" / "request.json")
         self.assertEqual(code, 1)
         self.assertIn("exists with different content", line)
+
+
+class ProvenanceTest(Imported):
+
+    def imported(self):
+        self.handoff(issue={"image_provider": "openai"}, model="gpt-image-1", route="openai/chatgpt-plus")
+        self.assertEqual(self.import_("--request", self.dir / "hero" / "request.json"), (0, "PASS"))
+        return json.loads((self.dir / "art" / "hero.png.provenance.json").read_text(encoding="utf-8"))
+
+    def test_import_writes_a_record_that_provenance_accepts(self):
+        self.imported()
+        self.assertEqual(run("provenance", self.dir / "art", "--report", self.report), (0, "PASS"))
+
+    def test_record_has_the_shared_shape_with_prompt_and_references_by_hash(self):
+        record = self.imported()
+        self.assertLessEqual({"source", "licence", "date", "file", "sha256", "licence_check"}, set(record))
+        self.assertEqual((record["source"], record["licence"], record["file"]),
+                         ("openai", "openai/chatgpt-plus", "knight.png"))
+        self.assertEqual((record["prompt"], record["model"], record["size"]), ("a knight, side view", "gpt-image-1",
+                                                                              [64, 64]))
+        self.assertIn("ChatGPT", record["tool"])
+        self.assertTrue(record["request"].endswith("request.json"))
+        self.assertEqual(record["references"], [{"file": str(self.dir / "ref.png"),
+                                                 "sha256": handoff.sha256(self.dir / "ref.png")}])
+        self.assertFalse((self.dir / "art" / "ref.png").exists())  # referenced, not copied
+
+    def test_an_untracked_image_fails_with_its_path(self):
+        self.imported()
+        stray = self.dir / "art" / "sub" / "stray.png"
+        stray.parent.mkdir()
+        Image.new("RGBA", (4, 4)).save(stray)
+        code, line = run("provenance", self.dir / "art", "--report", self.report)
+        self.assertEqual(code, 1)
+        self.assertIn(f"no provenance record: {stray}", line)
+        self.assertNotIn("hero.png", line)
+
+    def test_a_record_without_a_licence_fails(self):
+        self.imported()
+        record = self.dir / "art" / "hero.png.provenance.json"
+        record.write_text(json.dumps({"source": "openai", "licence": "unknown"}), encoding="utf-8")
+        code, line = run("provenance", self.dir / "art", "--report", self.report)
+        self.assertEqual(code, 1)
+        self.assertIn("provenance lacks a licence", line)
 
 
 if __name__ == "__main__":

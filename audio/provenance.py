@@ -2,7 +2,6 @@
 
 Nothing here calls a generation API: the file already exists, this only copies it and records where it came from.
 """
-import json
 import shutil
 import sys
 import time
@@ -13,14 +12,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1] / "asset"))  # source.py
 import source as registry_rows  # noqa: E402  (record() writes the assets.md row)
 from audio import measure, process  # noqa: E402
 from common import licences, usage  # noqa: E402
-
-SUFFIX = ".provenance.json"
-
-
-def record_path(path):
-    """The provenance file of an audio file: tone.wav -> tone.wav.provenance.json."""
-    path = Path(path)
-    return path.with_name(path.name + SUFFIX)
+from common.provenance import SUFFIX, check as check_files, record_path, write  # noqa: E402,F401
 
 
 def import_audio(file, source, licence, dest, registry, details, env=None, route=None):
@@ -42,7 +34,7 @@ def import_audio(file, source, licence, dest, registry, details, env=None, route
     entry = {"source": source, "licence": licence, "date": time.strftime("%Y-%m-%d"), "file": file.name,
              "sha256": process.sha256(target), "licence_check": licences.kept(found),
              **{k: v for k, v in details.items() if v is not None}}
-    record_path(target).write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
+    write(target, entry)
     registry_rows.record(registry, target.stem, source, licence)
     if source.lower() == "elevenlabs" and details.get("characters"):
         # one ledger line for the characters the owner spent; the call itself was made outside the toolkit
@@ -53,16 +45,6 @@ def import_audio(file, source, licence, dest, registry, details, env=None, route
 
 
 def check(folder):
-    """Issues for every audio file under folder that has no readable provenance record with a licence, and for
-    records whose stored licence_check route is not allowed for a commercial project (older records: not re-checked)."""
-    issues, records = [], []
-    for path in measure.audio_files(folder):
-        try:
-            records.append((record_path(path), json.loads(record_path(path).read_text(encoding="utf-8"))))
-            licence = records[-1][1].get("licence", "")
-        except (OSError, ValueError):
-            issues.append(f"no provenance record: {path}")
-            continue
-        if str(licence).strip().lower() in registry_rows.BLANK:
-            issues.append(f"provenance lacks a licence: {path}")
-    return issues + licences.record_issues(records, folder)
+    """Issues for every audio file under folder without a readable provenance record with a licence, and for records
+    whose stored licence_check route is not allowed for a commercial project (common/provenance.py)."""
+    return check_files(measure.audio_files(folder), folder)
