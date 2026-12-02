@@ -10,6 +10,8 @@ the full report to disk (default image/out/<command>/report.json, or --report FI
   python image/cli.py import <file> --request <request.json> [--dest D]   (copy the result with its provenance record)
   python image/cli.py provenance <dir>                    (FAIL on any image without a provenance record)
   python image/cli.py consistency <dir> --reference <set> [--profile P]   (objective checks; owner_review list)
+  python image/cli.py export <file> --out D (--entry E [--appearance A] | --proposal P --change C) [--note N]
+                         [--image-id I] [--source <imported original>]   (LorEvolve proposal files; never uploads)
 
 Agents call this contract and read API.md; they do not read the modules.
 """
@@ -24,7 +26,7 @@ OUT = HERE / "out"
 
 sys.path.insert(0, str(ROOT))  # the folder that holds image/ and common/
 from common import licences, report  # noqa: E402
-from image import consistency, handoff, ops  # noqa: E402
+from image import consistency, export, handoff, ops  # noqa: E402
 
 finish = functools.partial(report.finish, out=OUT)  # default report: image/out/<command>/report.json
 
@@ -144,6 +146,7 @@ def main(argv=None):
     for command in (check, fit, sheet, hand, imp, pro, con):
         command.add_argument("--report", help="where to write the full report")
     licences.add_parser(sub, finish)
+    export.add_parser(sub, finish)
     args = parser.parse_args(argv)
     return args.run(args)
 

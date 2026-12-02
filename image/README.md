@@ -22,6 +22,7 @@ python image/cli.py handoff jobs/hero.json   # writes jobs/hero/request.json, pr
 python image/cli.py import ~/Downloads/hero.png --request jobs/hero/request.json
 python image/cli.py provenance art/   # FAIL on any image without a provenance record
 python image/cli.py consistency art/units --reference art/approved   # size, pivot, alpha, palette, outline
+python image/cli.py export art/units/knight.png --source art/raw/knight.png --entry <LorEvolve entry id> --out export/   # files for LorEvolve
 python image/examples/pixel_art.py   # makes a sprite, fits it with nearest, checks it, in image/examples/out/
 ```
 
@@ -33,11 +34,13 @@ Images are made in the owner's own authorized tool (ChatGPT/OpenAI or Gemini; th
 
 Prepare sprites with `fit` (same `--size`, `--filter nearest` for pixel art, `--trim --pad --pivot bottom` for units), then `consistency <dir> --reference <set>` compares each one with a folder of approved sprites: same size, pivot within 1 px, an alpha channel with no more soft edges than the reference, every opaque colour within RGB distance 24 of the reference palette, the same outline width, and with a profile `frame` the same sheet grid. A `--profile` JSON changes any threshold (API.md lists them). Style fit, readability and appeal are listed under `owner_review` in the report with no verdict: no script passes them, the owner judges them at milestone close.
 
+Hand a finished picture to LorEvolve with `export <file> --out D --entry <id>` (or `--proposal <id> --change <id>` for an entry a pending proposal creates; `--appearance`, `--note` as LorEvolve's `propose_entry_image` takes them). It writes the picture, its provenance record and `<file>.lorevolve.json` with the arguments that tool reads. The owner or a LorEvolve tool uploads it as `image_file`; the toolkit never uploads, stores or proposes, because LorEvolve owns storage, proposals and transport. A fitted copy has no record of its own: give `--source <imported original>` and the export inherits its record with `derived_from`. Once LorEvolve has approved the picture, `asset/cli.py reference record <exported file> --entry <id> --image-id <id> --pose ...` reads it as a generation reference.
+
 `sheet-check` is the Blender-free twin of `asset/cli.py sprite-check`: same checks, same issue texts. `asset/sprite.py` keeps its own Blender check.
 
 ## Pin a tag
 
-Use from another repository: pin a tag (for example `image-v0.1.0`, made by `scripts/release.sh`) or a full commit SHA, never `main`, and extract `image/` and `common/` into an ignored folder. Only this fetch uses the network and needs `gh` signed in with access to this private repository.
+Use from another repository: pin a tag (for example `image-v0.2.0`, made by `scripts/release.sh`) or a full commit SHA, never `main`, and extract `image/` and `common/` into an ignored folder. Only this fetch uses the network and needs `gh` signed in with access to this private repository.
 
 1. Commit the pin as `Tools/image-toolkit.ref` and ignore `Tools/.image-toolkit/`.
 2. Fetch it once per clone and after each pin change (Git Bash):
