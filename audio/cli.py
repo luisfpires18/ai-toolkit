@@ -11,6 +11,7 @@ the full report to disk (default audio/out/<command>/report.json, or --report FI
   python audio/cli.py provenance [folder] [--report FILE]
   python audio/cli.py licence <provider> [--route R] [--project D] [--report FILE]
   python audio/cli.py plan <job.json> [--report FILE]   (PASS, FAIL, or `WAIT: <reason>` with exit 0)
+  python audio/cli.py generate <plan.json> [--dest D] [--registry assets.md] [--report FILE]   (paid: READY plans only)
   python audio/cli.py usage [--report FILE]   (audio spend per provider, category and operation; then PASS)
 
 Agents call this contract and read API.md; they do not read the modules.
@@ -26,7 +27,7 @@ OUT = HERE / "out"
 AUDIO = ("elevenlabs", "lyria")  # the providers whose ledger lines `usage` shows
 
 sys.path.insert(0, str(ROOT))  # the folder that holds audio/ and common/
-from audio import loop, measure, plan, process, provenance  # noqa: E402
+from audio import generate, loop, measure, plan, process, provenance  # noqa: E402
 from common import licences, report, usage  # noqa: E402
 
 finish = functools.partial(report.finish, out=OUT)  # default report: audio/out/<command>/report.json
@@ -154,6 +155,7 @@ def main(argv=None):
         command.add_argument("--report", help="where to write the full report")
     licences.add_parser(sub, finish)
     plan.add_parser(sub, finish, functools.partial(report.write_report, out=OUT))
+    generate.add_parser(sub, finish)
     args = parser.parse_args(argv)
     return args.run(args)
 
