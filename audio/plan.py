@@ -11,7 +11,7 @@ HANDOFF and `WAIT: handoff: ...` names the manual steps and the `import` that fo
 
 Job JSON (paths relative to the job file):
   {"name", "category": music|sfx|voice|ambience, "prompt"?: text (spoken text for voice), "model"?, "seconds"?: N,
-   "route"?: a common/licences.json route,
+   "route"?: a common/licences.json route, "voice"?: {"id", "settings"?} (voice), "loop"?: true (ambience),
    "issue"?: {"audio_provider"?: name | {category: name}, "budget"?: BUDGET},
    "milestone"?: {"audio_provider"?: ..., "budget"?: BUDGET}, "out"?: folder (default <job dir>/<name>)}
   BUDGET: {"approved": "YYYY-MM-DD", "credits"?: N, "eur"?: N, "usd"?: N, "ref"?: issue}, approved by the owner on
@@ -29,7 +29,7 @@ CATEGORIES = ("music", "sfx", "voice", "ambience")
 OPERATIONS = {"elevenlabs": {"sfx": "sound_effects", "ambience": "sound_effects", "voice": "text_to_speech",
                              "music": "music"},
               "lyria": {"music": "music"}}
-KEYS = {"name", "category", "prompt", "model", "seconds", "route", "issue", "milestone", "out"}
+KEYS = {"name", "category", "prompt", "model", "seconds", "route", "voice", "loop", "issue", "milestone", "out"}
 LAYER_KEYS = {KEY, "budget"}
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 

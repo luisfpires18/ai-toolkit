@@ -8,9 +8,9 @@ provider and no fallback.
 import json
 from pathlib import Path
 
-from audio import lyria, plan
+from audio import elevenlabs, lyria, plan
 
-ADAPTERS = {"lyria": lyria.generate}
+ADAPTERS = {"elevenlabs": elevenlabs.generate, "lyria": lyria.generate}
 
 
 def generate(plan_path, dest, registry):

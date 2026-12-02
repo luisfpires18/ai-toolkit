@@ -9,6 +9,7 @@ the full report to disk (default image/out/<command>/report.json, or --report FI
   python image/cli.py handoff <job.json>                  (write the request for the owner's tool; prints WAIT:)
   python image/cli.py import <file> --request <request.json> [--dest D]   (copy the result with its provenance record)
   python image/cli.py provenance <dir>                    (FAIL on any image without a provenance record)
+  python image/cli.py consistency <dir> --reference <set> [--profile P]   (objective checks; owner_review list)
 
 Agents call this contract and read API.md; they do not read the modules.
 """
@@ -23,7 +24,7 @@ OUT = HERE / "out"
 
 sys.path.insert(0, str(ROOT))  # the folder that holds image/ and common/
 from common import licences, report  # noqa: E402
-from image import handoff, ops  # noqa: E402
+from image import consistency, handoff, ops  # noqa: E402
 
 finish = functools.partial(report.finish, out=OUT)  # default report: image/out/<command>/report.json
 
@@ -88,6 +89,13 @@ def provenance_command(args):
     return finish("provenance", handoff.check(args.folder), {"folder": args.folder}, args.report)
 
 
+def consistency_command(args):
+    """Objective PASS/FAIL of every sprite under the folder against the reference set; subjective items are listed
+    for the owner with no verdict."""
+    issues, result = consistency.consistency(args.folder, args.reference, args.profile)
+    return finish("consistency", issues, result, args.report)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="image/cli.py", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -127,7 +135,13 @@ def main(argv=None):
     pro = sub.add_parser("provenance", help="every image under the folder has a <name>.provenance.json record")
     pro.add_argument("folder", help="folder (or one image) to check")
     pro.set_defaults(run=provenance_command)
-    for command in (check, fit, sheet, hand, imp, pro):
+    con = sub.add_parser("consistency", help="size, pivot, alpha, palette, outline and frame grid against a "
+                                             "reference set; style is listed for the owner, never scored")
+    con.add_argument("folder", help="folder (or one image) of sprites to check")
+    con.add_argument("--reference", required=True, help="folder (or one image) of approved sprites, one size")
+    con.add_argument("--profile", help="JSON thresholds overriding the defaults (API.md)")
+    con.set_defaults(run=consistency_command)
+    for command in (check, fit, sheet, hand, imp, pro, con):
         command.add_argument("--report", help="where to write the full report")
     licences.add_parser(sub, finish)
     args = parser.parse_args(argv)
