@@ -40,6 +40,9 @@ def hall(name="hall"):
             for v in verts:
                 v.co += across * 0.003 * (math.sin(v.co.z * 6 + (step + 1) * 0.5) - math.sin(v.co.z * 6 + step * 0.5))
             region = [f for f in made if isinstance(f, bmesh.types.BMFace)]
+    # noise_vector adds a random offset that Blender seeds from the clock at startup (seed_set(0) does too), so
+    # each process built a different trunk; a non-zero seed fixes it
+    noise.seed_set(1)
     for v in bm.verts:
         if v.co.xy.length < 0.52:
             v.co += noise.noise_vector(v.co * 3.0) * 0.01
@@ -84,8 +87,8 @@ class Hall(unittest.TestCase):
         last = report[-1]
         self.assertTrue(all(row["met"] for row in report), report)
         self.assertEqual((last["name"], last["ratio"], last["triangles"]), ("hall_LOD2", 0.4, 2468))
-        self.assertLess(last["normal_angle"], 10)  # measured 5.6 degrees
-        self.assertLess(last["deviation"], 0.03)  # measured 0.022 m of 0.067 allowed
+        self.assertLess(last["normal_angle"], 10)  # measured 5.5 degrees
+        self.assertLess(last["deviation"], 0.03)  # measured 0.023 m of 0.067 allowed
         part, = last["parts"]
         self.assertEqual(part["faces"], 6172)
         self.assertGreater(part["thin_faces"], 1500)  # the leaves' two sides
