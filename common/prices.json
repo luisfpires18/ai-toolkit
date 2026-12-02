@@ -149,5 +149,229 @@
     "note": "benchmark credits for image_to_model (HD v3.1, Smart Mesh P1, P2.0), not read from Tripo's own price page"
    }
   }
+ },
+ "elevenlabs": {
+  "text_to_speech": {
+   "eleven_v3": {
+    "credits": 1,
+    "per": "character",
+    "billing": "subscription",
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "1 credit per character through the API (pricing FAQ); $0.08 per 1K characters list price"
+   },
+   "eleven_multilingual_v2": {
+    "credits": 1,
+    "per": "character",
+    "billing": "subscription",
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "1 credit per character through the API (pricing FAQ); $0.08 per 1K characters list price"
+   },
+   "eleven_flash_v2_5": {
+    "credits": 0.5,
+    "per": "character",
+    "billing": "subscription",
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "0.5 credit per character through the API (pricing FAQ); $0.04 per 1K characters list price"
+   },
+   "eleven_turbo_v2_5": {
+    "credits": 0.5,
+    "per": "character",
+    "billing": "subscription",
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "0.5 credit per character through the API (pricing FAQ); $0.04 per 1K characters list price"
+   }
+  },
+  "sound_effects": {
+   "eleven_text_to_sound_v2": {
+    "credits": 200,
+    "per": "generation",
+    "per_second": 40,
+    "billing": "subscription",
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "200 credits per generation, or 40 per second with a set duration; $0.12 per minute list price"
+   }
+  },
+  "music": {
+   "music_v1": {
+    "credits": 900,
+    "per": "minute",
+    "billing": "subscription",
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "about 900 credits per minute; the exact cost varies by plan and ElevenLabs shows it before generating; $0.15 per minute list price"
+   }
+  }
+ },
+ "lyria": {
+  "music": {
+   "lyria-3.5": {
+    "usd": 0.08,
+    "per": "song",
+    "billing": "api",
+    "route": "lyria/gemini-api",
+    "source": "https://aistudio.google.com/docs/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Lyria 3.5 full song; no free tier"
+   },
+   "lyria-3-pro-preview": {
+    "usd": 0.08,
+    "per": "song",
+    "billing": "api",
+    "route": "lyria/gemini-api",
+    "source": "https://aistudio.google.com/docs/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Lyria 3 Pro Preview full song; no free tier"
+   },
+   "lyria-3-clip-preview": {
+    "usd": 0.04,
+    "per": "song",
+    "billing": "api",
+    "route": "lyria/gemini-api",
+    "source": "https://aistudio.google.com/docs/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Lyria 3 Clip Preview, 30 s; no free tier"
+   },
+   "lyria-3-pro": {
+    "usd": 0.08,
+    "per": "song",
+    "billing": "api",
+    "route": "lyria/vertex-ai",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Vertex AI 'Lyria 3 Pro' full song, $0.08 / 1 count; key is the page's model name, not a confirmed model id"
+   },
+   "lyria-3": {
+    "usd": 0.04,
+    "per": "song",
+    "billing": "api",
+    "route": "lyria/vertex-ai",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Vertex AI 'Lyria 3' 30 s clip, $0.04 / 1 count; key is the page's model name, not a confirmed model id"
+   },
+   "lyria-002": {
+    "usd": 0.06,
+    "per": "song",
+    "billing": "api",
+    "route": "lyria/vertex-ai",
+    "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Vertex AI Lyria 2, $0.06 / 1 count"
+   }
+  }
+ },
+ "tiers": {
+  "elevenlabs": {
+   "free": {
+    "usd_per_month": 0,
+    "credits_per_month": 10000,
+    "commercial": false,
+    "overage": false,
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "non-commercial only (terms 1(c)(i)); Voice Library voices not usable through the API"
+   },
+   "starter": {
+    "usd_per_month": 6,
+    "credits_per_month": 30000,
+    "commercial": true,
+    "overage": false,
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "commercial licence; $1 first month offer, then $6"
+   },
+   "creator": {
+    "usd_per_month": 22,
+    "credits_per_month": 121000,
+    "commercial": true,
+    "overage": true,
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Creator and higher list Additional Credits (usage-based billing); the toolkit never relies on it, and the owner keeps it off"
+   },
+   "pro": {
+    "usd_per_month": 99,
+    "credits_per_month": 600000,
+    "commercial": true,
+    "overage": true,
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Creator and higher list Additional Credits (usage-based billing); the toolkit never relies on it, and the owner keeps it off"
+   },
+   "scale": {
+    "usd_per_month": 299,
+    "credits_per_month": 1800000,
+    "commercial": true,
+    "overage": true,
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Creator and higher list Additional Credits (usage-based billing); the toolkit never relies on it, and the owner keeps it off"
+   },
+   "business": {
+    "usd_per_month": 990,
+    "credits_per_month": 6000000,
+    "commercial": true,
+    "overage": true,
+    "source": "https://elevenlabs.io/pricing",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Creator and higher list Additional Credits (usage-based billing); the toolkit never relies on it, and the owner keeps it off"
+   },
+   "pay_as_you_go": {
+    "billing": "purchase",
+    "source": "https://elevenlabs.io/pricing/api",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "top-up credits bought separately, expire 12 months after purchase; buying credits is never done by the toolkit"
+   }
+  },
+  "google": {
+   "ai_plus": {
+    "eur_per_month": 4.99,
+    "api_usage": false,
+    "source": "https://one.google.com/about/google-ai-plans/",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Portugal price; Gemini app music (Lyria 3.5) under a compute-based limit 2x standard, no per-song count published (support.google.com/gemini/answer/16275805)"
+   },
+   "ai_pro": {
+    "eur_per_month": 21.99,
+    "api_usage": false,
+    "source": "https://one.google.com/about/google-ai-plans/",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Portugal price; compute-based limit 4x standard, no per-song count published; a consumer plan does not include Gemini API or Vertex AI usage"
+   },
+   "ai_ultra": {
+    "eur_per_month": 99.99,
+    "api_usage": false,
+    "source": "https://one.google.com/about/google-ai-plans/",
+    "checked": "2026-12-02",
+    "verified": true,
+    "note": "Portugal price 'from'; limits 5x or 20x AI Pro, no per-song count published"
+   }
+  }
  }
 }

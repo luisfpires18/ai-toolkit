@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the folder that holds asset/ and common/
 sys.path.append(str(Path(__file__).resolve().parents[1] / "asset"))  # source.py is stdlib only; asset/ imports bpy
 import source as registry_rows  # noqa: E402  (record() writes the assets.md row)
-from audio import measure, process  # noqa: E402
+from audio import measure, plan, process  # noqa: E402
 from common import licences, usage  # noqa: E402
 
 SUFFIX = ".provenance.json"
@@ -44,11 +44,13 @@ def import_audio(file, source, licence, dest, registry, details, env=None, route
              **{k: v for k, v in details.items() if v is not None}}
     record_path(target).write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
     registry_rows.record(registry, target.stem, source, licence)
-    if source.lower() == "elevenlabs" and details.get("characters"):
-        # one ledger line for the characters the owner spent; the call itself was made outside the toolkit
-        ledger_id = usage.log_call("elevenlabs", details["characters"], details["characters"],
-                                   repo=Path.cwd().name, issue=details.get("issue"), env=env)
-        usage.settle(ledger_id, actual=details["characters"], env=env)
+    spent = details.get("credits") or details.get("characters")  # the website bills 1 credit per character
+    if source.lower() == "elevenlabs" and spent:
+        # one ledger line for the credits the owner spent; the call itself was made outside the toolkit
+        category = details.get("category")
+        ledger_id = usage.log_call("elevenlabs", spent, spent, repo=Path.cwd().name, issue=details.get("issue"),
+                                   env=env, operation=plan.OPERATIONS["elevenlabs"].get(category), category=category)
+        usage.settle(ledger_id, actual=spent, env=env)
     return [], {"file": str(target), "provenance": str(record_path(target)), "registry": str(registry), **entry}
 
 
