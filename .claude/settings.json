@@ -66,5 +66,37 @@
     {
       "serverUrl": "https://mcp.notion.com/*"
     }
-  ]
+  ],
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/../ai-workflow/scripts/context-hook.py\"; [ ! -f \"$f\" ] || python \"$f\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/../ai-workflow/scripts/context-hook.py\"; [ ! -f \"$f\" ] || python \"$f\""
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/../ai-workflow/scripts/agent-model-hook.py\"; [ ! -f \"$f\" ] || python \"$f\""
+          }
+        ]
+      }
+    ]
+  }
 }

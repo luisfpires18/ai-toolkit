@@ -1,4 +1,4 @@
-# ai-toolkits
+# ai-toolkit
 
 Shared game-asset toolkits for Weapons of Order repos (consumed via `luisfpires18/ai-workflow`).
 
@@ -60,7 +60,7 @@ CI runs `asset`, `audio`, `image`, `common`, and shell tests on Linux (`.github/
 
 `.claude-plugin/marketplace.json` publishes `mods/` as the `ai-toolkits` marketplace:
 ```bash
-claude plugin marketplace add luisfpires18/ai-toolkits
+claude plugin marketplace add luisfpires18/ai-toolkit
 claude plugin install <name>@ai-toolkits
 ```
 Update: push changes, then run `claude plugin marketplace update ai-toolkits`.

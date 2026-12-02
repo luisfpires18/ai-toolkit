@@ -26,7 +26,7 @@ Pin a release tag (e.g. `asset-v0.11.0`) or full commit SHA—never track a bran
    ```bash
    ref=$(cat Tools/blender-toolkit.ref); dest=Tools/.blender-toolkit
    rm -rf "$dest" && mkdir -p "$dest"
-   gh api "repos/luisfpires18/ai-toolkits/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/asset/*' '*/common/*' '*/scripts/blender.sh'
+   gh api "repos/luisfpires18/ai-toolkit/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/asset/*' '*/common/*' '*/scripts/blender.sh'
    echo "$ref" > "$dest/asset/REF"
    ```
    `REF` stamps the exact toolkit ref into `toolkit_commit()`.

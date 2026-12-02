@@ -7,3 +7,5 @@ audio/out/
 audio/examples/out/
 image/out/
 image/examples/out/
+.ai/tmp/
+.ai/gate-*.sh

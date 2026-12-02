@@ -45,7 +45,7 @@ Pin a tag (e.g. `audio-v0.2.0`) or full commit SHA—never track a branch. Extra
    ```bash
    ref=$(cat Tools/audio-toolkit.ref); dest=Tools/.audio-toolkit
    rm -rf "$dest" && mkdir -p "$dest"
-   gh api "repos/luisfpires18/ai-toolkits/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/audio/*' '*/common/*' '*/asset/*'
+   gh api "repos/luisfpires18/ai-toolkit/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/audio/*' '*/common/*' '*/asset/*'
    ```
 3. Run: `python Tools/.audio-toolkit/audio/cli.py process raw/hit.wav --profile sfx --out Assets/Audio/sfx`.
 
