@@ -5,6 +5,7 @@ One entry per tag `asset-vX.Y.Z`, newest first. `asset.__version__` equals the n
 ## Unreleased
 
 - Commercial licence check from `common/licences.json` before `source`, `source --record` and `produce`; `licence` command; `provenance.json` keeps `licence_check`, and `provenance` FAILs a stored route that is not allowed for a commercial project (AIT-031).
+- Test fix: the Great Tree Hall fixture in `tests/test_lod_adaptive.py` seeds `mathutils.noise` (`seed_set(1)`). `noise_vector` adds an offset Blender seeds from the clock at startup, so each run built a different trunk and the LOD2 deviation ranged 0.019 to 0.036 m against a 0.03 m bound. It is now 0.023 m in every run.
 
 ## 0.11.0 - 2026-12-01
 
