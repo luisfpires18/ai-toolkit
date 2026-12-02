@@ -1,0 +1,70 @@
+{
+  "enabledPlugins": {
+    "ponytail@ponytail": true,
+    "caveman@caveman": true,
+    "context-mode@context-mode": true,
+    "humanizer@humanizer": true,
+    "genres@awesome-gamedev-agent-skills": false,
+    "disciplines@awesome-gamedev-agent-skills": false,
+    "workflows@awesome-gamedev-agent-skills": false,
+    "router@awesome-gamedev-agent-skills": false,
+    "tripo-studio-mcp@tripo-studio": false,
+    "game-skills@lp-skill-packs": false,
+    "godot-skills@lp-skill-packs": false,
+    "frontend-skills@lp-skill-packs": false,
+    "pixijs-skills@lp-skill-packs": false,
+    "taste-skill@local-desktop-app-uploads": false,
+    "impeccable@local-desktop-app-uploads": false,
+    "taste-skill@taste-skill": false,
+    "impeccable@impeccable": false,
+    "frontend-design@claude-plugins-official": false,
+    "superdesign@claude-plugins-official": false,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": false,
+    "unity@awesome-gamedev-agent-skills": false,
+    "godot@awesome-gamedev-agent-skills": false,
+    "godot-agent-kit@godot-agent-kit": false,
+    "unreal@awesome-gamedev-agent-skills": false,
+    "rpgmaker-mz@rpgmaker-mz-mcp": false,
+    "gamedev@awesome-gamedev-agent-skills": false,
+    "playwright@claude-plugins-official": false,
+    "security-guidance@claude-plugins-official": false,
+    "ebitengine@awesome-gamedev-agent-skills": false,
+    "other-engines@awesome-gamedev-agent-skills": false,
+    "web-engines@awesome-gamedev-agent-skills": false,
+    "unity-perf@anthropic-plugin-directory": false,
+    "unity@anthropic-plugin-directory": false,
+    "unreal-engine-skills@anthropic-plugin-directory": false,
+    "unreal-engine-skills-for-claude-code@claude-plugins-official": false,
+    "microsoft-docs@claude-plugins-official": false,
+    "context7@context7-marketplace": false
+  },
+  "deniedMcpServers": [
+    {
+      "serverUrl": "https://lorevolve.com/*"
+    },
+    {
+      "serverUrl": "https://mcp.figma.com/*"
+    },
+    {
+      "serverUrl": "https://mcp.cloudflare.com/*"
+    },
+    {
+      "serverUrl": "https://bindings.mcp.cloudflare.com/*"
+    },
+    {
+      "serverUrl": "https://mcp.miro.com*"
+    },
+    {
+      "serverUrl": "https://gmailmcp.googleapis.com/*"
+    },
+    {
+      "serverUrl": "https://drivemcp.googleapis.com/*"
+    },
+    {
+      "serverUrl": "https://calendarmcp.googleapis.com/*"
+    },
+    {
+      "serverUrl": "https://mcp.notion.com/*"
+    }
+  ]
+}
