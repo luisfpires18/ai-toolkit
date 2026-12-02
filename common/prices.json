@@ -245,7 +245,7 @@
     "verified": true,
     "note": "Lyria 3 Clip Preview, 30 s; no free tier"
    },
-   "lyria-3-pro": {
+   "lyria-3-pro-preview@lyria/vertex-ai": {
     "usd": 0.08,
     "per": "song",
     "billing": "api",
@@ -253,9 +253,9 @@
     "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
     "checked": "2026-12-02",
     "verified": true,
-    "note": "Vertex AI 'Lyria 3 Pro' full song, $0.08 / 1 count; key is the page's model name, not a confirmed model id"
+    "note": "Vertex AI 'Lyria 3 Pro' full song, $0.08 / 1 count; model id lyria-3-pro-preview per the Lyria 3 model card"
    },
-   "lyria-3": {
+   "lyria-3-clip-preview@lyria/vertex-ai": {
     "usd": 0.04,
     "per": "song",
     "billing": "api",
@@ -263,7 +263,7 @@
     "source": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
     "checked": "2026-12-02",
     "verified": true,
-    "note": "Vertex AI 'Lyria 3' 30 s clip, $0.04 / 1 count; key is the page's model name, not a confirmed model id"
+    "note": "Vertex AI 'Lyria 3' 30 second clip, $0.04 / 1 count; model id lyria-3-clip-preview per the Lyria 3 model card"
    },
    "lyria-002": {
     "usd": 0.06,

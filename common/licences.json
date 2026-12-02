@@ -27,14 +27,14 @@
   "lyria/gemini-api": {
    "commercial": "unknown",
    "source": "https://aistudio.google.com/docs/terms",
-   "verified": "2026-12-01",
-   "note": "Google does not claim ownership of generated content; no explicit commercial-use grant for Lyria music. Owner decision"
+   "verified": "2026-12-02",
+   "note": "Additional terms: Google won't claim ownership of generated content and may make similar content for others; only Paid Services for users in the EEA, Switzerland or UK; no explicit commercial-use grant for Lyria music. Owner decision"
   },
   "lyria/vertex-ai": {
    "commercial": "unknown",
    "source": "https://cloud.google.com/terms/service-terms",
-   "verified": "2026-12-01",
-   "note": "Generated output is customer data with no Google ownership claim; no explicit commercial grant for Lyria, indemnity list not confirmed. Owner decision"
+   "verified": "2026-12-02",
+   "note": "Lyria 3 model card (Preview) says customers may use it for production or commercial purposes under the Pre-GA Offerings Terms; lyria-002 (GA) has no such line; output is customer data. Service terms and indemnity not read in full. Owner decision"
   },
   "lyria/gemini-app": {
    "commercial": "unknown",

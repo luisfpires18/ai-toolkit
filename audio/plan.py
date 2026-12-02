@@ -6,7 +6,8 @@ check the commercial licence (common/licences.py), price the call and check bill
 (audio/spend.py), then write <out>/plan.json. Inside an approved task (Issue) or milestone budget the plan is ready
 (PASS); without one it prints `WAIT: ...` and exits 0. A missing provider, an unknown operation, a licence refusal, an
 unpriced operation, unauthorized API billing (`api billing not authorized`), or a call over the allowance or budget
-FAILs with no plan.json.
+FAILs with no plan.json. An app-only route (lyria/gemini-app, audio/lyria.json) is not priced: its plan.json has status
+HANDOFF and `WAIT: handoff: ...` names the manual steps and the `import` that follows.
 
 Job JSON (paths relative to the job file):
   {"name", "category": music|sfx|voice|ambience, "prompt"?: text (spoken text for voice), "model"?, "seconds"?: N,
@@ -20,7 +21,7 @@ import json
 import re
 from pathlib import Path
 
-from audio import spend
+from audio import lyria, spend
 from common import licences, providers
 
 KEY = "audio_provider"
@@ -97,15 +98,16 @@ def plan(job_path):
         return [str(error)], base, None
     if refused:
         return [refused], {**base, "licence": verdict}, None
-    cost, unpriced = spend.estimate(provider, operation, {**job, "route": job.get("route") or verdict.get("route")})
-    found = budget(job)
-    refused = unpriced or spend.refusal(provider, cost, found)
+    manual, found = lyria.handoff(provider, verdict["route"]), budget(job)
+    cost, unpriced = (None, None) if manual else spend.estimate(provider, operation, {**job, "route": verdict["route"]})
+    refused = None if manual else unpriced or spend.refusal(provider, cost, found)
     if refused:
         return [refused], {**base, "estimate": cost, "budget": found}, None
-    wait = None if found else WAIT
-    result = {"name": job["name"], **base, "route": verdict["route"], "model": job.get("model"),
-              "operation": operation, "prompt": job.get("prompt"), "estimate": cost, "budget": found,
-              "licence": licences.kept(verdict), "status": "WAIT" if wait else "READY", "wait": wait}
+    wait = manual or (None if found else WAIT)
+    result = {"name": job["name"], "job": str(Path(job_path).resolve()), **base, "route": verdict["route"],
+              "model": job.get("model"), "operation": operation, "prompt": job.get("prompt"), "estimate": cost,
+              "budget": found, "licence": licences.kept(verdict), "wait": wait,
+              "status": "HANDOFF" if manual else "WAIT" if wait else "READY"}
     out = Path(job["out"])
     out.mkdir(parents=True, exist_ok=True)
     (out / "plan.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
