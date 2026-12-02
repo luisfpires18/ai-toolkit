@@ -42,7 +42,7 @@ Pin a release tag (e.g. `image-v0.2.0`) or full commit SHA—never track a branc
    ```bash
    ref=$(cat Tools/image-toolkit.ref); dest=Tools/.image-toolkit
    rm -rf "$dest" && mkdir -p "$dest"
-   gh api "repos/luisfpires18/ai-toolkits/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/image/*' '*/common/*'
+   gh api "repos/luisfpires18/ai-toolkit/tarball/$ref" | tar -xz -C "$dest" --strip-components=1 --wildcards '*/image/*' '*/common/*'
    ```
 3. Install Pillow (`python -m pip install -r Tools/.image-toolkit/image/requirements.txt`) and run `python Tools/.image-toolkit/image/cli.py ...`.
 
