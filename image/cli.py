@@ -7,7 +7,8 @@ the full report to disk (default image/out/<command>/report.json, or --report FI
   python image/cli.py sheet-check <sheet.png> --frame WxH [--grid CxR]
   python image/cli.py licence <provider> [--route R] [--project D]   (may this route be used in this project)
   python image/cli.py handoff <job.json>                  (write the request for the owner's tool; prints WAIT:)
-  python image/cli.py import <file> --request <request.json> [--dest D]   (copy the result with its licence record)
+  python image/cli.py import <file> --request <request.json> [--dest D]   (copy the result with its provenance record)
+  python image/cli.py provenance <dir>                    (FAIL on any image without a provenance record)
 
 Agents call this contract and read API.md; they do not read the modules.
 """
@@ -82,6 +83,11 @@ def import_command(args):
     return finish("import", issues, result or {"input": args.file}, args.report)
 
 
+def provenance_command(args):
+    """FAIL naming every image under the folder without a provenance record."""
+    return finish("provenance", handoff.check(args.folder), {"folder": args.folder}, args.report)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="image/cli.py", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -113,12 +119,15 @@ def main(argv=None):
     hand = sub.add_parser("handoff", help="write the image request for the owner's tool and stop with WAIT:")
     hand.add_argument("job", help="job.json: name, prompt, size, target, references, style_notes, provider layers")
     hand.set_defaults(run=handoff_command)
-    imp = sub.add_parser("import", help="copy an image made from a handoff request, with its licence record")
+    imp = sub.add_parser("import", help="copy an image made from a handoff request, with its provenance record")
     imp.add_argument("file")
     imp.add_argument("--request", help="the request.json handoff wrote; required, an import without one FAILs")
     imp.add_argument("--dest", help="folder to copy into (default: the request's target file)")
     imp.set_defaults(run=import_command)
-    for command in (check, fit, sheet, hand, imp):
+    pro = sub.add_parser("provenance", help="every image under the folder has a <name>.provenance.json record")
+    pro.add_argument("folder", help="folder (or one image) to check")
+    pro.set_defaults(run=provenance_command)
+    for command in (check, fit, sheet, hand, imp, pro):
         command.add_argument("--report", help="where to write the full report")
     licences.add_parser(sub, finish)
     args = parser.parse_args(argv)
