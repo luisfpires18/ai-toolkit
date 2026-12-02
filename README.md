@@ -1,68 +1,66 @@
 # ai-toolkits
 
-Shared toolkits that agents use to build game assets for the Weapons of Order games. Each toolkit is a folder at the repository root.
+Shared game-asset toolkits for Weapons of Order repos (consumed via `luisfpires18/ai-workflow`).
 
-| Folder | What it is |
+| Folder | Purpose |
 |---|---|
-| `asset/` | Asset toolkit: Blender Python for 3D (meshes, materials, baking, rigs, LODs, FBX and glTF export, validation, engine smoke tests), sourcing with provenance, and 2D sprite sheets. Start with `asset/API.md`; details in `asset/README.md`; history in `asset/CHANGELOG.md`. |
-| `audio/` | Audio toolkit: FFmpeg processing per category profile (sfx, ui, voice, music, ambience), validation and `manifest.json`. Start with `audio/API.md`; details in `audio/README.md`. |
-| `image/` | Image toolkit: checks, fit (trim, scale, pad) and sprite-sheet check for 2D PNG art in system Python with Pillow, no Blender. Start with `image/API.md`; details in `image/README.md`. |
-| `video/` | Planned toolkit, not built yet. |
-| `common/` | Code shared between toolkits: `report.py` (PASS/FAIL line and JSON report), `usage.py` (provider usage ledger). |
-| `mods/` | Claude desktop mods; see "Claude mods" below. |
-| `scripts/` | Shared scripts, such as `scripts/blender.sh`. |
+| `asset/` | 3D Blender Python toolkit (build, bake, rig, animate, LODs, FBX/glTF export, validation, engine smoke tests), sourcing, provenance, 2D sprites/atlases. Agents: [asset/API.md](asset/API.md); details: [asset/README.md](asset/README.md). |
+| `audio/` | FFmpeg audio processing per profile (`sfx`, `ui`, `voice`, `music`, `music_loop`, `ambience`), provider plans/generation, validation, manifests. Agents: [audio/API.md](audio/API.md); details: [audio/README.md](audio/README.md). |
+| `image/` | 2D PNG checks, fit (`trim`/`scale`/`pad`), sprite-sheet checks, consistency, handoff/import, LorEvolve export (Pillow, no Blender). Agents: [image/API.md](image/API.md); details: [image/README.md](image/README.md). |
+| `common/` | Shared stdlib code: `report.py`, `providers.py`, `licences.py`/`licences.json`, `prices.py`/`prices.json`, `usage.py`, `economics.py`, `provenance.py`, `pincheck.py`. |
+| `mods/` | Claude Desktop mods (`ai-toolkits` marketplace). |
+| `scripts/` | `blender.sh` (machine-wide Blender lock) and `release.sh` (tag/version check & release). |
 
 ## Toolkit contract
 
-Every toolkit in this repository has:
+Every toolkit (`asset/`, `audio/`, `image/`) provides:
+- `API.md`: compact public API & CLI reference (**agents read this, not module source**).
+- `README.md`: setup, pinning, workflows, verification scope.
+- `cli.py`: prints one line (`PASS`, `WAIT: <reason>`, or `FAIL: <reason>`) and writes full JSON to `<toolkit>/out/<command>/report.json` (or `--report FILE`). Exit codes: `0` PASS/WAIT, `1` FAIL, `2` usage/unknown flag.
+- `tests/` & `examples/`: single-command test suites run in CI.
+- Releases: `<toolkit>-vX.Y.Z` tags (`bash scripts/release.sh <toolkit> <version>` after `--check`); `<toolkit>/__init__.py` `__version__` matches the newest `<toolkit>/CHANGELOG.md` entry.
 
-- `README.md`: what it is, how to run it, what is verified and what is not.
-- `API.md`: one line per public name and per CLI command and flag. Agents read this, not the modules.
-- `cli.py`: the command line. Each command prints one line, `PASS` or `FAIL: <reason>`, and writes the full report as JSON (default `<toolkit>/out/<command>/report.json`, or `--report FILE`). Exit codes: 0 PASS, 1 FAIL, 2 usage error (an unknown flag included).
-- `tests/`: run with one command; CI runs it.
-- `examples/`: scripts that show the intended use.
-- Releases: tags `<toolkit>-vX.Y.Z`, with `<toolkit>/CHANGELOG.md` listing every tag and the version in code equal to the newest entry.
+## Shared provider & licence rules
 
-`asset/cli.py` commands, all built: `validate`, `engine smoke`, `source`, `provenance`, `sprite`, `sprite-check`. Planned items are listed only in `asset/README.md`, "Supported today and planned".
+- **Provider choice:** owner sets `asset_provider:` / `audio_provider:` / `image_provider:` (precedence: Issue > Milestone > `.ai/PROJECT.md`). No toolkit default or fallback; unset or failing providers exit 1.
+- **Commercial licence gate (`common/licences.json`):** records per-route verdict (`allowed`, `refused`, `unknown`), source URL, and verification date; only the owner sets `owner_approved: YYYY-MM-DD`. A repo's `.ai/PROJECT.md` declares `commercial: true|false` (default `true`) and `licence_routes: <routes>`. In commercial projects, any route not both `allowed` and `owner_approved` fails (`FAIL: licence: ...`) before calls, copies, or registry writes. Outside a project (tests/examples) or when `commercial: false`, nothing is blocked. Check via `<toolkit>/cli.py licence <provider> [--route R] [--project D]`.
+- **State folder:** `${AI_TOOLKITS_STATE:-~/.ai-toolkits}` holds `blender.lock`, `usage.jsonl`, `balances.jsonl`, and owner-edited read-only configs (`allowances.json`, `plans.json`, `billing.json`).
 
 ## Pin a tag in a game
 
-Games pin a release tag, such as `asset-v0.7.0`, or a full commit SHA. Paths in this repository can change between tags, so never track `main`. Fetch the pinned ref into an ignored folder and add that folder to `sys.path`; the steps are in each toolkit README, "Pin a tag". Tags are `<toolkit>-vX.Y.Z`, made by `bash scripts/release.sh <toolkit> <version>` after `--check` passes; `RELEASE_SKIP_TESTS=1` skips the toolkit tests and is only for `scripts/release_test.sh`.
+Pin a release tag (e.g. `asset-v0.11.0`, `audio-v0.2.0`, `image-v0.2.0`) or full commit SHA—never track a branch. Extract into an ignored folder and add to `sys.path`; exact commands are in each toolkit's `README.md` ("Pin a tag") and `ai-workflow/modules/blender.md`.
 
-## Run the tests
-
-Needs Blender 5.2 (tested on 5.2.3). Set `BLENDER_BIN` if `blender` is not on `PATH`. From the repository root, in Git Bash:
+## Run tests
 
 ```bash
-export BLENDER_BIN="D:/Apps/Blender 5.2/blender.exe"   # example, Windows
-bash scripts/blender.sh asset/tests/run.py              # all tests
-bash scripts/blender.sh asset/tests/run.py -k lod       # tests matching a name
-```
+# Asset (Blender 5.2.3; set BLENDER_BIN if not on PATH)
+export BLENDER_BIN="D:/Apps/Blender 5.2/blender.exe"   # Windows example
+bash scripts/blender.sh asset/tests/run.py             # all (-k <pat> to filter)
+python asset/cli.py engine smoke                       # local only (Unity/Unreal/Godot)
 
-CI (`.github/workflows/asset-toolkit.yml`) runs the same command on Linux. The engine smoke test needs Unity, Unreal and Godot installed, so it does not run in CI: `python asset/cli.py engine smoke`.
-
-The audio toolkit needs `ffmpeg` and `ffprobe` on `PATH`; its tests skip with a message without them. CI (`.github/workflows/audio-toolkit.yml`) installs FFmpeg on Linux.
-
-```bash
+# Audio & common (needs ffmpeg/ffprobe on PATH; skips without)
 python -m unittest discover -s audio/tests
 python -m unittest discover -s common/tests
-```
 
-The image toolkit needs Pillow (`python -m pip install -r image/requirements.txt`) and no Blender. CI (`.github/workflows/image-toolkit.yml`) runs:
-
-```bash
+# Image (Pillow: python -m pip install -r image/requirements.txt)
 python -m unittest discover -s image/tests
+
+# Shell scripts (Git Bash)
+bash scripts/blender_lock_test.sh
+bash scripts/release_test.sh
 ```
+
+CI runs `asset`, `audio`, `image`, `common`, and shell tests on Linux (`.github/workflows/*-toolkit.yml`).
 
 ## One Blender at a time
 
-`scripts/blender.sh` takes a machine-wide lock, `${AI_TOOLKITS_STATE:-$HOME/.ai-toolkits}/blender.lock`, outside every repository. A second run waits up to `BLENDER_LOCK_WAIT` seconds (default 1800), printing the holder (PID, start time, repository, script), then exits 75. A lock whose PID is dead is taken over. The lock is released on exit, error and Ctrl+C. Test it with `bash scripts/blender_lock_test.sh`.
+`scripts/blender.sh` acquires `${AI_TOOLKITS_STATE:-$HOME/.ai-toolkits}/blender.lock`. Concurrent runs wait up to `BLENDER_LOCK_WAIT` s (default `1800`), printing the holder, then exit `75`. Dead-PID locks are taken over; locks release on exit, error, and Ctrl+C.
 
 ## Claude mods
-`mods/` holds the Claude desktop mods; `.claude-plugin/marketplace.json` makes this repository the `ai-toolkits` marketplace. Install on any PC:
 
+`.claude-plugin/marketplace.json` publishes `mods/` as the `ai-toolkits` marketplace:
 ```bash
 claude plugin marketplace add luisfpires18/ai-toolkits
 claude plugin install <name>@ai-toolkits
 ```
-Update: push here, then `claude plugin marketplace update ai-toolkits` on each PC.
+Update: push changes, then run `claude plugin marketplace update ai-toolkits`.

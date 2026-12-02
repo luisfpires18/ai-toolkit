@@ -74,4 +74,4 @@ Milestone M1, shared asset production platform (AIT-001 to AIT-015).
 
 ## Before the first tag
 
-Versions 0.1.0 to 0.6.0 were never tagged: phase 1 (basics), 0.2.0 (UVs, baking, PBR maps), 0.3.0 (boolean carving, engraving), 0.4.0 (rigging and animation), 0.5.0 (LODs and budgets), 0.6.0 (glTF, engine presets, engine smoke tests). See the `PLAN-v0.*.md` files.
+Versions 0.1.0 to 0.6.0 were never tagged: phase 1 (basics), 0.2.0 (UVs, baking, PBR maps), 0.3.0 (boolean carving, engraving), 0.4.0 (rigging and animation), 0.5.0 (LODs and budgets), 0.6.0 (glTF, engine presets, engine smoke tests).
