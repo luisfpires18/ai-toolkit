@@ -9,6 +9,7 @@ the full report to disk (default audio/out/<command>/report.json, or --report FI
                       [--prompt P|--voice-id V] [--characters N|--credits N] [--issue N] [--route R] [--report FILE]
   python audio/cli.py provenance [folder] [--report FILE]
   python audio/cli.py licence <provider> [--route R] [--project D] [--report FILE]
+  python audio/cli.py plan <job.json> [--report FILE]   (PASS, FAIL, or `WAIT: <reason>` with exit 0)
 
 Agents call this contract and read API.md; they do not read the modules.
 """
@@ -22,7 +23,7 @@ ROOT = HERE.parent
 OUT = HERE / "out"
 
 sys.path.insert(0, str(ROOT))  # the folder that holds audio/ and common/
-from audio import loop, measure, process, provenance  # noqa: E402
+from audio import loop, measure, plan, process, provenance  # noqa: E402
 from common import licences, report  # noqa: E402
 
 finish = functools.partial(report.finish, out=OUT)  # default report: audio/out/<command>/report.json
@@ -136,6 +137,7 @@ def main(argv=None):
     for command in (make, check, imp, pro):
         command.add_argument("--report", help="where to write the full report")
     licences.add_parser(sub, finish)
+    plan.add_parser(sub, finish, functools.partial(report.write_report, out=OUT))
     args = parser.parse_args(argv)
     return args.run(args)
 

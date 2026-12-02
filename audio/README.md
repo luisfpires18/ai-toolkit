@@ -15,6 +15,7 @@ python audio/cli.py process raw/theme.wav --profile music_loop --bpm 120 --bars 
 python audio/cli.py validate game/Assets/Audio/music/theme.ogg --profile music_loop --bpm 120 --bars 8
 python audio/cli.py import raw/line.wav --source elevenlabs --licence "ElevenLabs Starter, commercial" --voice-id V --characters 120 --dest game/Assets/Audio/voice --registry game/assets.md
 python audio/cli.py provenance game/Assets/Audio   # FAIL on any audio file with no record
+python audio/cli.py plan jobs/sword_hit.json   # plan.json for the owner's provider; WAIT without an approved budget
 python audio/examples/tones.py   # one generated test source per category, processed into audio/examples/out/<profile>/
 ```
 
@@ -23,6 +24,14 @@ python audio/examples/tones.py   # one generated test source per category, proce
 `import` copies a file made outside the toolkit (ElevenLabs, Lyria, Flow Music, a recording) and writes `<name>.provenance.json` next to it plus a row in `assets.md`. The licence must be stated: empty or `unknown` exits 1 and copies nothing. The toolkit never calls a generation service; Lyria and Flow Music are import-only because their commercial terms are unverified.
 
 Commercial licence check (AIT-031): `common/licences.json` records, per provider route, whether commercial use is `allowed`, `refused` or `unknown`, with the official source URL and the date it was verified. A game's `.ai/PROJECT.md` says `commercial: true|false` (missing counts as `true`) and names the owner's account route per provider with `licence_routes: elevenlabs/api/creator, meshy/pro`. Only the owner adds `owner_approved: YYYY-MM-DD` to an entry. Inside such a commercial project a route that is not both `allowed` and `owner_approved`, or no route, prints `FAIL: licence: ...` before any provider call, copy or registry row. Outside a project (no `.ai/PROJECT.md`: tests, examples) and in `commercial: false` projects nothing is blocked. `cli.py licence <provider> [--route R] [--project D]` shows the verdict. `import` checks `--route`, else the project's `licence_routes` entry for `--source`, from `--dest` upward; the record keeps the verdict as `licence_check`, and `provenance` FAILs one whose route is no longer allowed. Records without `licence_check` (audio 0.1.1 and older) are not re-checked.
+
+Provider plan (AIT-032): `python audio/cli.py plan job.json` picks the provider for the job's category (`music`, `sfx`, `voice`, `ambience`) from `audio_provider`, set only by the owner, and writes `<out>/plan.json` (category, provider, route, model, operation, estimate, licence verdict). It never calls a provider. Each category resolves on its own: the job's `issue` value wins, then its `milestone` value, then the `audio_provider:` line in `.ai/PROJECT.md`. A value is one name for every category (`audio_provider: elevenlabs`) or a map (`audio_provider: {music: lyria, sfx: elevenlabs, voice: elevenlabs, ambience: elevenlabs}`). There is no toolkit default and no fallback: an unset category prints `FAIL: no audio_provider for <category>`. A licence refusal also FAILs, with no `plan.json`. With an owner-approved task or milestone budget (`{"approved": "YYYY-MM-DD", "credits": N}` or `"eur": N`) the plan is ready (PASS); without one it prints `WAIT: no approved task or milestone budget ...` and exits 0. Prices, allowances and over-budget checks come with AIT-033; the ElevenLabs and Lyria calls with AIT-034 and AIT-035.
+
+```json
+{"name": "sword_hit", "category": "sfx", "prompt": "short metal sword hit", "model": "eleven_text_to_sound_v2",
+ "issue": {"budget": {"approved": "2026-12-01", "credits": 5000}},
+ "milestone": {"audio_provider": {"music": "lyria"}}}
+```
 
 ## Pin a tag
 
