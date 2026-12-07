@@ -5,6 +5,11 @@
   },
   "plugins": [
     {
+      "name": "toolkit",
+      "source": "./",
+      "description": "Asset, image and audio production for game repos: one skill per toolkit, loaded when a task needs 3D models, rigs, sprites, pictures or sound"
+    },
+    {
       "name": "input-router",
       "source": "./mods/token-saving-mods/plugins/input-router",
       "description": "Big files and connector results are read by Haiku first; Claude gets short notes and a path to the full thing. A side pane shows each hand-off to Haiku live. /input-router full lets the next one through whole",
