@@ -1,25 +1,35 @@
 # Project entry point
 
-Before acting, read the shared workflow from GitHub:
-```bash
-gh api repos/luisfpires18/ai-workflow/contents/WORKFLOW.md -H "Accept: application/vnd.github.raw"
-gh api repos/luisfpires18/ai-workflow/contents/OWNER.md -H "Accept: application/vnd.github.raw"
-```
-Fetch `REVIEW.md` the same way before running a review or acting on a verdict.
-
-Then read `.ai/PROJECT.md`, each module it lists (`modules/<name>.md` from `luisfpires18/ai-workflow`), its state file (default `.ai/STATE.md`), and the active Issue/PR. Repo rules override shared rules. If the shared workflow cannot be fetched, report and stop; never guess.
-
-The shared workflow covers context limits (`context-hook.py`), model routing (`agent-model-hook.py`), optional pre-plan Gemini investigation (`investigate-gemini.sh`), and extended Codex delegation at >=85% Claude weekly usage (`delegate-codex.sh`). This repo runs both hooks from the sibling `ai-workflow` clone (`.claude/settings.json`); copy the helper scripts to `.ai/tmp/` from `luisfpires18/ai-workflow` when a task uses them.
-
-## Skills and plugins
-Use only skills, plugins, and MCP servers listed under "Skills" in `.ai/PROJECT.md`, plus workflow built-ins (`loop`, one-time wake-up for Codex limit pause). Do not invoke unlisted tools; ask the owner if a task needs one. Inventory: `SKILLS.md` in `luisfpires18/ai-workflow` (read only when choosing or auditing skills).
+ai-toolkit: asset, audio, image, and media production toolkits plus Claude Desktop mods (`mods/`) for `luisfpires18` repos. Stack: Python 3.13 (stdlib, Pillow), Blender 5.2.3 `bpy`, FFmpeg, Bash scripts. Integration branch: `master`.
 
 ## Working from an Issue
 Read acceptance criteria and verification commands first. Finish only when every box passes; report any unchecked box with its reason.
 
 ## Repository rules
-- This repo owns asset, audio, image, and media production. Workflow rules (orchestration, routing, delegation, context caps, reviews) change in `luisfpires18/ai-workflow`, never here.
+- This repo owns asset, audio, image, and media production. Workflow rules change in `luisfpires18/ai-workflow-v2`, never here.
 - Agents read each toolkit's `API.md`, not module source, unless the task changes that toolkit.
 - Consumers pin release tags (`<toolkit>-vX.Y.Z`). Bump `__version__` and `CHANGELOG.md` together and release with `scripts/release.sh`.
 - Keep these names stable: the `ai-toolkits` plugin marketplace name, the `AI_TOOLKITS_STATE` / `~/.ai-toolkits` state folder, and provider idempotency-key prefixes.
 - Never make paid provider calls without the owner's billing and licence approval (`README.md` "Shared provider & licence rules").
+- Do not touch `*/out/` (generated) or `mods/**/.claude/`.
+- `common/` holds shared code: report, providers, licences, prices, usage, economics, provenance, pincheck.
+- Keep toolkit changes compatible with the consumer contracts of `asset`, `audio` and `image`.
+- Issue titles: `[AIT-NNN] <outcome>`.
+
+## Commands
+- Asset tests: `bash scripts/blender.sh asset/tests/run.py` (`-k <pat>` to filter; set `BLENDER_BIN`).
+- Audio tests: `python -m unittest discover -s audio/tests` (needs FFmpeg).
+- Image tests: `python -m unittest discover -s image/tests` (needs `image/requirements.txt`).
+- Common tests: `python -m unittest discover -s common/tests`.
+- Pre-push gate: `.ai/checks.sh`.
+- Full check: all CI workflows in `.github/workflows/` (asset, audio, image), plus `bash scripts/blender_lock_test.sh` and `bash scripts/release_test.sh`.
+- Milestone checks: `python asset/cli.py engine smoke` (local only, Unity/Unreal/Godot).
+
+## Tool preconditions
+- One Blender per machine: `scripts/blender.sh` holds the lock at `${AI_TOOLKITS_STATE:-~/.ai-toolkits}/blender.lock`.
+- Blender script work goes through `scripts/blender.sh`.
+
+## Documentation
+- `README.md`: repo map, toolkit contract, provider and licence rules
+- `asset/API.md`, `audio/API.md`, `image/API.md`: agent-facing API references
+- `asset/README.md`, `audio/README.md`, `image/README.md`: setup, pinning, workflows

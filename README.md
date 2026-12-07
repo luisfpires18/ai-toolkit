@@ -1,6 +1,6 @@
 # ai-toolkit
 
-Shared game-asset toolkits for Weapons of Order repos (consumed via `luisfpires18/ai-workflow`).
+Shared game-asset toolkits for Weapons of Order repos (installed as the `toolkit@ai-toolkits` Claude Code plugin).
 
 | Folder | Purpose |
 |---|---|
