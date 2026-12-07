@@ -6,7 +6,7 @@ ai-toolkit: asset, audio, image, and media production toolkits plus Claude Deskt
 Read acceptance criteria and verification commands first. Finish only when every box passes; report any unchecked box with its reason.
 
 ## Repository rules
-- This repo owns asset, audio, image, and media production. Workflow rules (orchestration, routing, delegation, context caps, reviews) change in `luisfpires18/ai-workflow`, never here.
+- This repo owns asset, audio, image, and media production. Workflow rules change in `luisfpires18/ai-workflow-v2`, never here.
 - Agents read each toolkit's `API.md`, not module source, unless the task changes that toolkit.
 - Consumers pin release tags (`<toolkit>-vX.Y.Z`). Bump `__version__` and `CHANGELOG.md` together and release with `scripts/release.sh`.
 - Keep these names stable: the `ai-toolkits` plugin marketplace name, the `AI_TOOLKITS_STATE` / `~/.ai-toolkits` state folder, and provider idempotency-key prefixes.
@@ -21,7 +21,7 @@ Read acceptance criteria and verification commands first. Finish only when every
 - Audio tests: `python -m unittest discover -s audio/tests` (needs FFmpeg).
 - Image tests: `python -m unittest discover -s image/tests` (needs `image/requirements.txt`).
 - Common tests: `python -m unittest discover -s common/tests`.
-- Pre-push gate: `.ai/checks.sh` (run by `scripts/gate.py`).
+- Pre-push gate: `.ai/checks.sh`.
 - Full check: all CI workflows in `.github/workflows/` (asset, audio, image), plus `bash scripts/blender_lock_test.sh` and `bash scripts/release_test.sh`.
 - Milestone checks: `python asset/cli.py engine smoke` (local only, Unity/Unreal/Godot).
 
