@@ -86,7 +86,20 @@ def log_call(provider, units, estimated, task_id=None, repo=None, issue=None, en
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as ledger:
         ledger.write(json.dumps(entry) + "\n")
+    event(f"{provider} is running {operation or 'a paid call'}: about {estimated} {entry['unit']}")
     return entry["id"]
+
+
+def event(text):
+    """One progress line for the ai-workflow runner. It creates .git/runner-events.log in the repository it works
+    while an agent runs and prints what lands there; with no such file this does nothing."""
+    here = Path.cwd()
+    for folder in (here, *here.parents):
+        log = folder / ".git" / "runner-events.log"
+        if log.is_file():
+            with log.open("a", encoding="utf-8") as lines:
+                lines.write(text + "\n")
+            return
 
 
 def settle(entry_id, actual=None, task_id=None, env=None, balance_after=None):
@@ -100,6 +113,11 @@ def settle(entry_id, actual=None, task_id=None, env=None, balance_after=None):
             entry["task_id"] = task_id or entry["task_id"]
             entry["balance_after"] = balance_after if balance_after is not None else entry.get("balance_after")
     path.write_text("".join(json.dumps(e) + "\n" for e in found), encoding="utf-8")
+    for entry in found:
+        if entry["id"] == entry_id:
+            cost = entry["actual"] if entry["actual"] is not None else f"about {entry['estimated']}"
+            left = "" if entry["balance_after"] is None else f", {entry['balance_after']} left"
+            event(f"{entry['provider']} done: cost {cost} {entry['unit']}{left}")
 
 
 def accept(provider, task_id, env=None):

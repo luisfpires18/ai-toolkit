@@ -24,6 +24,23 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(usage.allowances_path(env), Path("x.json"))
         self.assertEqual(usage.ledger_path({}), Path.home() / ".ai-toolkits" / "usage.jsonl")
 
+    def test_runner_gets_event_lines_only_when_its_file_exists(self):
+        import os
+        repo, start = Path(tempfile.mkdtemp()), os.getcwd()
+        (repo / ".git").mkdir()
+        (repo / "sub").mkdir()
+        os.chdir(repo / "sub")
+        try:
+            usage.settle(usage.log_call("meshy", 30, 30, env=self.env, operation="text_to_3d"), 28, env=self.env)
+            self.assertFalse((repo / ".git" / "runner-events.log").exists())
+            (repo / ".git" / "runner-events.log").write_text("")
+            usage.settle(usage.log_call("meshy", 30, 30, env=self.env, operation="text_to_3d"), 28, env=self.env,
+                         balance_after=470)
+        finally:
+            os.chdir(start)
+        self.assertEqual((repo / ".git" / "runner-events.log").read_text().splitlines(),
+                         ["meshy is running text_to_3d: about 30 credits", "meshy done: cost 28 credits, 470 left"])
+
     def test_log_then_settle_keeps_estimated(self):
         entry = usage.log_call("meshy", 30, 30, repo="r", issue="#6", env=self.env)
         first = usage.entries(self.env)[0]
