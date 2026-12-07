@@ -91,11 +91,14 @@ def log_call(provider, units, estimated, task_id=None, repo=None, issue=None, en
 
 
 def event(text):
-    """One progress line for the ai-workflow runner. It creates .git/runner-events.log in the repository it works
-    while an agent runs and prints what lands there; with no such file this does nothing."""
+    """One progress line for the ai-workflow runner. It creates runner-events.log in the git folder of the repository
+    it works while an agent runs and prints what lands there; with no such file this does nothing."""
     here = Path.cwd()
     for folder in (here, *here.parents):
-        log = folder / ".git" / "runner-events.log"
+        git = folder / ".git"
+        if git.is_file():  # a worktree: .git is a file naming the real folder
+            git = folder / git.read_text(encoding="utf-8").partition("gitdir: ")[2].strip()
+        log = git / "runner-events.log"
         if log.is_file():
             with log.open("a", encoding="utf-8") as lines:
                 lines.write(text + "\n")

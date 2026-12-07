@@ -41,6 +41,18 @@ class UsageTest(unittest.TestCase):
         self.assertEqual((repo / ".git" / "runner-events.log").read_text().splitlines(),
                          ["meshy is running text_to_3d: about 30 credits", "meshy done: cost 28 credits, 470 left"])
 
+    def test_event_follows_a_worktree_to_its_git_folder(self):
+        import os
+        tree, real, start = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp()), os.getcwd()
+        (tree / ".git").write_text(f"gitdir: {real}\n")
+        (real / "runner-events.log").write_text("")
+        os.chdir(tree)
+        try:
+            usage.event("tripo done")
+        finally:
+            os.chdir(start)
+        self.assertEqual((real / "runner-events.log").read_text(), "tripo done\n")
+
     def test_log_then_settle_keeps_estimated(self):
         entry = usage.log_call("meshy", 30, 30, repo="r", issue="#6", env=self.env)
         first = usage.entries(self.env)[0]
