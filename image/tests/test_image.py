@@ -148,7 +148,6 @@ class LicenceTest(unittest.TestCase):
         (self.game / ".ai" / "PROJECT.md").write_text("commercial: true\nlicence_routes: openai/api, gemini/app\n")
 
     def test_an_allowed_route_passes(self):
-        self.assertIn("not owner_approved", cli_run("licence", "openai", "--project", self.game)[1])
         with mock.patch.object(licences, "PATH", self.game / "licences.json"):
             table = json.loads(Path(licences.__file__).with_name("licences.json").read_text(encoding="utf-8"))
             table["routes"]["openai/api"]["owner_approved"] = "2026-12-01"

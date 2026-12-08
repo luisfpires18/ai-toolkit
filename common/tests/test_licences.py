@@ -89,11 +89,9 @@ class CheckTest(unittest.TestCase):
         found, refused = licences.check("ACME", self.deep)
         self.assertEqual((found["route"], found["commercial"], refused), ("acme/api/pro", "allowed", None))
 
-    def test_allowed_terms_without_the_owners_approval_are_refused(self):
+    def test_allowed_terms_need_no_owner_approval(self):
         self.project("commercial: true\nlicence_routes: acme/api/team\n")
-        refused = licences.check("acme", self.deep)[1]
-        self.assertIn("allowed by its terms", refused)
-        self.assertIn("not owner_approved", refused)
+        self.assertIsNone(licences.check("acme", self.deep)[1])
 
     def test_no_real_entry_is_owner_approved_by_this_toolkit(self):
         with mock.patch.object(licences, "PATH", Path(licences.__file__).with_name("licences.json")):

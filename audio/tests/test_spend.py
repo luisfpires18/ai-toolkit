@@ -31,7 +31,7 @@ class SpendTest(PlanCase):
         self.write("allowances.json", {"elevenlabs": 100})
         self.assert_fail(self.run_plan(issue={"budget": BUDGET}), "elevenlabs allowance 100 credits")
         (self.state / "allowances.json").unlink()
-        self.assert_fail(self.run_plan(issue={"budget": BUDGET}), "no elevenlabs allowance set")
+        self.assertNotIn("allowance", self.run_plan(issue={"budget": BUDGET})[1])  # none set: the balance is the limit
 
     def test_over_budget_fails_and_counts_spend_since_approval(self):
         self.assert_fail(self.run_plan(issue={"budget": {"approved": "2026-12-01", "credits": 150}}),

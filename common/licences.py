@@ -3,18 +3,18 @@
 licences.json: {"routes": {"<provider>[/<route>[/<tier>]]": {"commercial": "allowed|refused|unknown",
                 "source": "https://<official page>", "verified": "YYYY-MM-DD", "note": "...",
                 "owner_approved"?: "YYYY-MM-DD"}}}
-commercial, source and verified record what the provider's official page says on that date. owner_approved is the
-owner's decision: only the owner adds it, and only a route that is `allowed` and owner_approved may be used.
+commercial, source and verified record what the provider's official page says on that date. Only a route that is
+`allowed` may be used. owner_approved is the owner's extra yes, needed only where a route bills per call (lyria.py).
 
 The nearest .ai/PROJECT.md from the start folder upward (the search stops at the repository root, the folder with
 .git) may hold these lines:
   commercial: true|false                               (missing: true; the owner's games are commercial)
   licence_routes: elevenlabs/api/creator, meshy/pro    (the owner's account route per provider)
 
-A run inside a project that is not `commercial: false` is production use: there a route that is not `allowed` and
-owner_approved in licences.json, or no route at all, is refused before any provider call, copy or write. Runs
-outside a project (no .ai/PROJECT.md: tests, examples) and `commercial: false` projects are not blocked. The toolkit
-never guesses `allowed` and never writes owner_approved.
+A run inside a project that is not `commercial: false` is production use: there a route that is not `allowed` in
+licences.json, or no route at all, is refused before any provider call, copy or write. Runs outside a project
+(no .ai/PROJECT.md: tests, examples) and `commercial: false` projects are not blocked. The toolkit never guesses
+`allowed` and never writes owner_approved.
 """
 import json
 import re
@@ -86,7 +86,7 @@ def verdict(provider, start=".", route=None):
 
 def refusal(found):
     """The FAIL reason for a verdict in production use, or None when it may go ahead."""
-    if not found["production"] or (found["commercial"] == "allowed" and found["owner_approved"]):
+    if not found["production"] or found["commercial"] == "allowed":
         return None
     where = f"commercial project {found['project']}"
     if not found["route"]:
@@ -96,9 +96,6 @@ def refusal(found):
     if found["source"] is None:
         return (f"licence: route {found['route']} is not a common/{PATH.name} route of {found['provider']}: unknown, "
                 f"refused for {where}")
-    if found["commercial"] == "allowed":
-        return (f"licence: route {found['route']} is allowed by its terms ({found['source']}, verified "
-                f"{found['verified']}) but not owner_approved in common/{PATH.name}: refused for {where}")
     return (f"licence: route {found['route']} is {found['commercial']} for commercial use (source {found['source']}, "
             f"verified {found['verified']}): refused for {where}")
 

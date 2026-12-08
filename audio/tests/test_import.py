@@ -110,8 +110,6 @@ class LicenceTest(unittest.TestCase):
 
     def test_an_allowed_route_imports_and_keeps_the_verdict(self):
         (self.game / ".ai" / "PROJECT.md").write_text("commercial: true\nlicence_routes: elevenlabs/api/creator\n")
-        self.assertIn("not owner_approved", self.run_import("elevenlabs")[1])  # the terms alone are not enough
-        self.assertFalse(self.dest.exists())
         with approve(self.game, "elevenlabs/api/creator"):
             self.assertEqual(self.run_import("elevenlabs")[:2], (0, "PASS"))
         record = json.loads((self.dest / "line.wav.provenance.json").read_text())

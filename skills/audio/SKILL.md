@@ -13,7 +13,7 @@ Every command prints one line, `PASS`, `FAIL: <reason>` or `WAIT: <reason>`, and
 `audio_provider:` per category (`music`, `sfx`, `voice`, `ambience`): one name (`elevenlabs`) or a map (`{music: lyria, sfx: elevenlabs}`). Precedence per category: issue, then milestone, then the repo's `CLAUDE.md`; copy the value into the job's `issue` or `milestone` block. Never pick or switch a provider. `FAIL: no audio_provider for <category>`: comment the question on the issue, label it `needs-human`, stop.
 
 ## Licence and spend
-- **Commercial use:** `CLI licence <provider> [--route R]`. A commercial project blocks generation and import unless the route is `allowed` and `owner_approved`. Only the owner edits `common/licences.json`.
+- **Commercial use:** `CLI licence <provider> [--route R]`. A commercial project blocks generation and import unless the route is `allowed` in `common/licences.json`.
 - **Budget:** the owner sets `{"approved": "YYYY-MM-DD", "credits": N}` (or `"eur": N`) on the issue or milestone; copy it into the job. No budget: the command prints `WAIT:` and makes no call.
 - **Allowances and billing:** `allowances.json` and `billing.json` in `${AI_TOOLKITS_STATE:-~/.ai-toolkits}` are the owner's; never write them.
 - Never buy credits, enable overage, start trials or change plans. On `FAIL` (`over budget`, `unpriced`, allowance): stop and tell the owner. Spend so far: `CLI usage`.

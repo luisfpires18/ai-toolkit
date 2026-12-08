@@ -75,8 +75,6 @@ def refusal(provider, priced, budget=None, env=None):
             return (f"api billing not authorized: {priced.get('route')} bills per call; only the owner authorizes it in "
                     f"{prices.billing_path(env)}")
     else:
-        if usage.allowances(env).get(provider) is None:
-            return f"no {provider} allowance set: the owner writes the plan's credits to {usage.allowances_path(env)}"
         over = usage.refusal(provider, priced["total"], env)
         if over:
             return over

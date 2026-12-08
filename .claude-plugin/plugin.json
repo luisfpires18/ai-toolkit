@@ -1,6 +1,6 @@
 {
   "name": "toolkit",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "author": { "name": "Luís F" },
   "description": "Asset, image and audio production for game repos: one skill per toolkit, loaded when a task needs 3D models, rigs, sprites, pictures or sound. Ships the asset, image and audio CLIs."
 }
