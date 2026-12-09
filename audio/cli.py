@@ -19,6 +19,7 @@ Agents call this contract and read API.md; they do not read the modules.
 """
 import argparse
 import functools
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = HERE / "out"
 AUDIO = ("elevenlabs", "lyria")  # the providers whose ledger lines `usage` shows
+EXTENSIONS = (".wav", ".ogg", ".mp3", ".flac")  # what `find` counts as a sound
 
 sys.path.insert(0, str(ROOT))  # the folder that holds audio/ and common/
 from audio import generate, loop, measure, plan, process, produce, provenance  # noqa: E402
@@ -112,6 +114,27 @@ def usage_command(args):
     return finish("usage", [], {"lines": found}, args.report)
 
 
+def find_command(args):
+    """List the audio files on the default branch of the owner's GitHub repos whose path holds every word, to reuse a sound before making one."""
+    def gh(*call, empty_ok=False):
+        done = subprocess.run(["gh", *call], capture_output=True, text=True)
+        if done.returncode and empty_ok and "empty" in done.stderr:  # a repo with no commits has no tree
+            return []
+        if done.returncode:
+            raise RuntimeError(f"gh: {done.stderr.strip()}")
+        return done.stdout.split()
+    words = [w.lower() for w in args.words]
+    try:
+        found = [f"{repo}/{path}" for repo in gh("repo", "list", args.owner, "--limit", "200", "--json", "name", "-q", ".[].name")
+                 for path in gh("api", f"repos/{args.owner}/{repo}/git/trees/HEAD?recursive=1", "-q",
+                                ".tree[] | select(.type == \"blob\") | .path", empty_ok=True)
+                 if path.lower().endswith(EXTENSIONS) and all(w in path.lower() for w in words)]
+    except RuntimeError as error:
+        return finish("find", [str(error)], {"words": words}, args.report)
+    print("\n".join(found) or "no match")
+    return finish("find", [], {"words": words, "files": found}, args.report)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="audio/cli.py", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -152,7 +175,11 @@ def main(argv=None):
         command.add_argument("--beats-per-bar", type=int, default=4, help="beats per bar for --bars (default 4)")
     spent = sub.add_parser("usage", help="audio spend per provider, category and operation (this machine's ledger)")
     spent.set_defaults(run=usage_command)
-    for command in (make, check, imp, pro, spent):
+    look = sub.add_parser("find", help="search every game's assets.md on GitHub for a sound to reuse")
+    look.add_argument("words", nargs="+")
+    look.add_argument("--owner", required=True, help="GitHub user or org that owns the game repos")
+    look.set_defaults(run=find_command)
+    for command in (make, check, imp, pro, spent, look):
         command.add_argument("--report", help="where to write the full report")
     licences.add_parser(sub, finish)
     plan.add_parser(sub, finish, functools.partial(report.write_report, out=OUT))

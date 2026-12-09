@@ -19,6 +19,7 @@ Every command prints one line, `PASS`, `FAIL: <reason>` or `WAIT: <reason>`, and
 - Never buy credits, enable overage, start trials or change plans. On `FAIL` (`over budget`, `unpriced`, allowance): stop and tell the owner. Spend so far: `CLI usage`.
 
 ## Produce, import, process
+0. **Reuse first:** `CLI find <words> --owner <github owner>` lists matching sound files in all the owner's game repos. Sounds may be shared across games: copy one with its provenance record rather than generate it.
 1. **Produce:** write `job.json` (`name`, `category`, `prompt`, `model`, `issue`, `milestone`, optional `"loop": true`), run `CLI produce <job.json> --dest <dir> --registry assets.md`. It plans, generates, imports, processes, validates and records. Step by step: `CLI plan <job.json>`, then `CLI generate <plan.json> --dest <dir>`.
 2. **Import:** a consumer route prints `WAIT: handoff: ...`: comment it on the issue, label it `needs-human`, stop. Once the owner supplied the file: `CLI import <file> --source <provider> --licence "<terms>" [--route R] --dest <dir> --registry assets.md`. Put the file in `job.json` as `"input": {"file": "...", "source": "...", "licence": "...", "route": "..."}` and rerun `produce` (no generation, no spend).
 3. **Process and verify:**
